@@ -1,7 +1,9 @@
 package org.example;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import org.example.controller.CartController;
+import org.example.dto.FoodDto;
 import org.example.service.CartService;
 import org.example.common.BusinessException;
 import org.example.config.SecurityConfiguration;
@@ -19,10 +21,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -141,12 +146,16 @@ class FoodCartSecurityTest {
         verifyNoInteractions(foods);
     }
 
-    @Test void uniqueViolationIs409Conflict() throws Exception {
+    @Test void uniqueViolationIs409ConflictWithoutLeakingSqlDetails() throws Exception {
         when(cart.addToCart(org.mockito.ArgumentMatchers.eq(4L), org.mockito.ArgumentMatchers.any()))
-                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uq_carts_user"));
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException(
+                        "could not execute statement",
+                        new java.sql.SQLException("Duplicate entry 'secret@example.com' for key 'uq_users_email'", "23000", 1062)));
         http.perform(post("/api/cart/items").header("Authorization", "Bearer CUSTOMER")
                         .contentType("application/json").content("{\"foodId\":1,\"quantity\":1}"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu trùng hoặc vi phạm ràng buộc."));
     }
 
     @Test void foodAndCartErrorsUseTheSharedErrorBody() throws Exception {
@@ -160,5 +169,60 @@ class FoodCartSecurityTest {
                 .contentType("application/json").content("{\"foodId\":0,\"quantity\":1}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("foodId"));
+    }
+
+    @Test void foodEtagIfMatchAndPreconditionResponsesWorkAsContracted() throws Exception {
+        FoodDto dto = new FoodDto(1L, 1L, "Pho", null, new BigDecimal("50000"), null, 10, "ACTIVE", 3L);
+        when(foods.getFoodById(1L)).thenReturn(dto);
+        when(foods.createFood(any())).thenReturn(dto);
+        when(foods.updateFood(eq(1L), any(), eq(3L))).thenReturn(dto);
+
+        http.perform(get("/api/foods/1"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"3\""))
+                .andExpect(jsonPath("$.version").value(3));
+
+        String body = "{\"categoryId\":1,\"name\":\"Pho\",\"price\":50000,\"stockQuantity\":10}";
+        http.perform(post("/api/foods").header("Authorization", "Bearer ADMIN")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"3\""));
+
+        for (String validIfMatch : new String[]{"\"3\"", "W/\"3\"", "3"}) {
+            http.perform(put("/api/foods/1").header("Authorization", "Bearer ADMIN")
+                            .header("If-Match", validIfMatch)
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("ETag", "\"3\""));
+        }
+
+        for (String invalidIfMatch : new String[]{"abc", "-1", ""}) {
+            http.perform(put("/api/foods/1").header("Authorization", "Bearer ADMIN")
+                            .header("If-Match", invalidIfMatch)
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
+        http.perform(put("/api/foods/1").header("Authorization", "Bearer ADMIN")
+                        .contentType("application/json")
+                        .content("{\"categoryId\":1,\"name\":\"Pho\",\"price\":50000,\"expectedVersion\":-1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        when(foods.updateFood(eq(1L), any(), eq(null)))
+                .thenThrow(BusinessException.preconditionRequired("VERSION_PRECONDITION_REQUIRED", "Missing version"));
+        http.perform(put("/api/foods/1").header("Authorization", "Bearer ADMIN")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.code").value("VERSION_PRECONDITION_REQUIRED"));
+
+        when(foods.updateFood(eq(1L), any(), eq(2L)))
+                .thenThrow(BusinessException.conflict("CONCURRENCY_CONFLICT", "Stale version"));
+        http.perform(put("/api/foods/1").header("Authorization", "Bearer ADMIN")
+                        .header("If-Match", "\"2\"")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENCY_CONFLICT"));
     }
 }

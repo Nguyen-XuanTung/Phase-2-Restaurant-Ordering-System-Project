@@ -1,37 +1,57 @@
-import urllib.request
 import json
+import os
 import subprocess
+import urllib.request
 
-def get_mysql_questions():
-    cmd = ["docker", "exec", "byteme-bench-mysql", "mysql", "-uroot", "-proot-only", "-sse", "SHOW GLOBAL STATUS LIKE 'Questions';"]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+BASE_URL = (os.environ.get("BYTEME_BASE_URL") or os.environ.get("BASE_URL") or "http://127.0.0.1:8080").rstrip("/")
+DB_CONTAINER = os.environ.get("BYTEME_BENCH_MYSQL_CONTAINER", "byteme-bench-mysql")
+
+
+def get_mysql_counts():
+    cmd = [
+        "docker", "exec", DB_CONTAINER, "sh", "-c",
+        'MYSQL_PWD="root-only" mysql -uroot -sse "SHOW GLOBAL STATUS WHERE Variable_name IN (\'Questions\', \'Com_select\');"',
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    stats = {}
     for line in res.stdout.splitlines():
-        if "Questions" in line:
-            return int(line.split()[1])
-    return 0
+        parts = line.split()
+        if len(parts) == 2:
+            stats[parts[0]] = int(parts[1])
+    return stats
 
-# 1. Login employee (Huong)
+
 login_req = urllib.request.Request(
-    "http://localhost:8080/api/auth/token",
+    f"{BASE_URL}/api/auth/token",
     data=json.dumps({"email": "huong.employee@byteme.example", "password": "ByteMeDemo!2026"}).encode(),
-    headers={"Content-Type": "application/json"}
+    headers={"Content-Type": "application/json"},
 )
-res = urllib.request.urlopen(login_req)
-token = json.loads(res.read())["accessToken"]
+with urllib.request.urlopen(login_req, timeout=10) as res:
+    token = json.loads(res.read())["accessToken"]
 
-q_before = get_mysql_questions()
+# Warm up Hibernate query plan cache before counting SQL statements.
+urllib.request.urlopen(
+    urllib.request.Request(f"{BASE_URL}/api/orders?page=0&size=20", headers={"Authorization": f"Bearer {token}"}),
+    timeout=10,
+).read()
 
-# 2. Call GET /api/orders
-orders_req = urllib.request.Request(
-    "http://localhost:8080/api/orders?page=0&size=20",
-    headers={"Authorization": f"Bearer {token}"}
-)
-res_orders = urllib.request.urlopen(orders_req)
-orders_data = json.loads(res_orders.read())
+before = get_mysql_counts()
+for _ in range(10):
+    with urllib.request.urlopen(
+        urllib.request.Request(f"{BASE_URL}/api/orders?page=0&size=20", headers={"Authorization": f"Bearer {token}"}),
+        timeout=10,
+    ) as res_orders:
+        orders_data = json.loads(res_orders.read())
+after = get_mysql_counts()
+cal = get_mysql_counts()
 
-q_after = get_mysql_questions()
-num_queries = q_after - q_before
+cli_q = cal.get("Questions", 0) - after.get("Questions", 0)
+cli_s = cal.get("Com_select", 0) - after.get("Com_select", 0)
+net_q = (after.get("Questions", 0) - before.get("Questions", 0) - cli_q) / 10.0
+net_s = (after.get("Com_select", 0) - before.get("Com_select", 0) - cli_s) / 10.0
 
+print(f"Base URL: {BASE_URL}")
 print(f"Orders count returned: {len(orders_data['content'])}")
 print(f"Total elements: {orders_data['totalElements']}")
-print(f"MySQL Questions count delta: {num_queries}")
+print(f"Net Com_select/req (10-run avg): {net_s:.2f}")
+print(f"Net Questions/req (10-run avg): {net_q:.2f}")

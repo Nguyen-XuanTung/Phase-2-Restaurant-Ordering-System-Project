@@ -221,11 +221,30 @@ def run():
         http(label, "POST", "/api/foods", 400, food_body(label, **change), TOKENS["admin"])
     http("Price between zero and one", "POST", "/api/foods", 201,
          food_body("fractional price", price=0.5), TOKENS["admin"])
-    http("Admin updates food", "PUT", f"/api/foods/{secondary}", 200, secondary_body, TOKENS["admin"])
+    sec_detail, sec_headers = http("Fetch secondary food version", "GET", f"/api/foods/{secondary}", 200)
+    check("Food detail returns ETag", bool(sec_headers.get("ETag")), "ETag header present", sec_headers.get("ETag"))
+    http("Update with stock requires version precondition", "PUT", f"/api/foods/{secondary}", 428,
+         secondary_body, TOKENS["admin"], code="VERSION_PRECONDITION_REQUIRED")
+    http("Update with stale expectedVersion is 409", "PUT", f"/api/foods/{secondary}", 409,
+         secondary_body | {"expectedVersion": sec_detail["version"] + 99}, TOKENS["admin"], code="CONCURRENCY_CONFLICT")
+    updated_sec, updated_headers = http("Admin updates food", "PUT", f"/api/foods/{secondary}", 200,
+         secondary_body | {"price": 12000, "stockQuantity": 25, "expectedVersion": sec_detail["version"]}, TOKENS["admin"])
+    check("Admin PUT increments version and returns fresh ETag",
+          updated_sec.get("version") == sec_detail["version"] + 1
+          and updated_headers.get("ETag") == f'"{updated_sec["version"]}"',
+          f'version={sec_detail["version"] + 1}, ETag="{sec_detail["version"] + 1}"',
+          f'version={updated_sec.get("version")}, ETag={updated_headers.get("ETag")}')
     without_stock = {key: value for key, value in secondary_body.items() if key != "stockQuantity"}
-    value, _ = http("Update without optional stock", "PUT", f"/api/foods/{secondary}", 200, without_stock, TOKENS["admin"])
-    check("Omitted stock preserves current stock", value.get("stockQuantity") == 20, 20, value.get("stockQuantity"))
-    http("Restore isolated food fixture stock", "PUT", f"/api/foods/{secondary}", 200, secondary_body, TOKENS["admin"])
+    value, meta_headers = http("Update without optional stock", "PUT", f"/api/foods/{secondary}", 200, without_stock, TOKENS["admin"])
+    check("Omitted stock preserves current stock", value.get("stockQuantity") == 25, 25, value.get("stockQuantity"))
+    restored_sec, restored_headers = http("Restore isolated food fixture stock via chained PUT ETag", "PUT", f"/api/foods/{secondary}", 200,
+         secondary_body, TOKENS["admin"], headers={"If-Match": meta_headers.get("ETag")})
+    check("Chained PUT with ETag restores stock and increments version",
+          restored_sec.get("stockQuantity") == 20
+          and restored_sec.get("version") == sec_detail["version"] + 3
+          and restored_headers.get("ETag") == f'"{sec_detail["version"] + 3}"',
+          f'stockQuantity=20, version={sec_detail["version"] + 3}, ETag="{sec_detail["version"] + 3}"',
+          f'stockQuantity={restored_sec.get("stockQuantity")}, version={restored_sec.get("version")}, ETag={restored_headers.get("ETag")}')
     GROUP = "Cart"
     http("Cart requires JWT", "GET", "/api/cart", 401)
     http("Invalid JWT", "GET", "/api/cart", 401, token="invalid")
@@ -289,8 +308,9 @@ def run():
     page, _ = http("Employee default order page", "GET", "/api/orders", 200, token=TOKENS["employee"])
     check("Employee defaults to active statuses", all(value["status"] in ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPING"] for value in page["content"]),
           "only active statuses", sorted(set(value["status"] for value in page["content"])))
+    primary_latest, _ = http("Fetch primary food version after checkout", "GET", f"/api/foods/{primary}", 200)
     http("Change menu price after checkout", "PUT", f"/api/foods/{primary}", 200,
-         primary_body | {"price": 30000, "stockQuantity": 18}, TOKENS["admin"])
+         primary_body | {"price": 30000, "stockQuantity": 18, "expectedVersion": primary_latest["version"]}, TOKENS["admin"])
     snapshot, _ = http("Read historical snapshot", "GET", f"/api/orders/{order_id}", 200, token=TOKENS["a"])
     check("Order price remains unchanged", snapshot["totalAmount"] == 50000, 50000, snapshot["totalAmount"])
     http("Cancel pending order", "DELETE", f"/api/orders/{order_id}", 200, token=TOKENS["a"])

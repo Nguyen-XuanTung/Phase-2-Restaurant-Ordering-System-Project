@@ -302,8 +302,6 @@ public class Phase1ConcurrencyProbe {
                 "C02: Phải phát hiện duplicate order hoặc deadlock do thiếu khóa đồng thời trên giỏ hàng");
     }
 
-    }
-
     // =========================================================================
     // C03 — Concurrent Cancellation (INV-04)
     // =========================================================================

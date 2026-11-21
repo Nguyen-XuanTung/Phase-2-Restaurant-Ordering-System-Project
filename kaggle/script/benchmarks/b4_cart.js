@@ -15,6 +15,8 @@ export const options = {
 };
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
+// Exclude foodId 12 (INACTIVE in seed.sql) so B4 measures cart concurrency fairly.
+const ACTIVE_FOOD_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18];
 
 export function setup() {
   const users = [
@@ -49,7 +51,7 @@ export default function (data) {
     const resGet = http.get(`${BASE_URL}/api/cart`, { headers });
     check(resGet, { "GET /api/cart status is 200": (r) => r.status === 200 });
   } else {
-    const foodId = Math.floor(Math.random() * 18) + 1;
+    const foodId = ACTIVE_FOOD_IDS[Math.floor(Math.random() * ACTIVE_FOOD_IDS.length)];
     const resPost = http.post(
       `${BASE_URL}/api/cart/items`,
       JSON.stringify({ foodId, quantity: 1 }),

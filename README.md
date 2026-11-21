@@ -1,62 +1,36 @@
-# ByteMe — Hệ thống Đặt đồ ăn (Restaurant Ordering Backend)
+# ByteMe Backend
 
-Backend REST API đặt món cho nhà hàng phục vụ một cơ sở duy nhất, hỗ trợ ăn tại chỗ (`DINE_IN`) và giao hàng tận nơi (`DELIVERY`).
+Backend REST API đặt món cho nhà hàng phục vụ một cơ sở, hỗ trợ ăn tại chỗ (`DINE_IN`) và giao hàng tận nơi (`DELIVERY`). Phiên bản pha 2 bổ sung kiểm soát đồng thời ở tầng giao dịch và cơ sở dữ liệu, quản trị schema bằng Flyway, hợp đồng `ETag` / `If-Match` cho tồn kho, loại bỏ truy vấn `N+1` trên danh sách đơn hàng và gắn `X-Correlation-Id` cho truy vết lỗi.
 
-- **Ngôn ngữ & Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4, Spring Data JPA, Spring Security (JWT RS256).
-- **Tài liệu API:**
-  - Swagger UI: http://localhost:8080/swagger-ui/index.html
-  - Đặc tả OpenAPI 3.0: http://localhost:8080/openapi.yaml
-- **Tài liệu thiết kế chi tiết:** Xem thư mục [docs/](docs/).
+Tài liệu OpenAPI 3.0 được phục vụ tại `http://localhost:8080/openapi.yaml` và giao diện Swagger UI tại `http://localhost:8080/swagger-ui/index.html`.
 
----
+## Tổng quan
 
-## 1. Tính năng chính
+Hệ thống cung cấp 18 endpoint phục vụ ba vai trò tách biệt:
+- `CUSTOMER`: đăng ký, đăng nhập, xem hoặc tìm thực đơn, quản lý giỏ hàng cá nhân, đặt đơn từ giỏ hàng hiện tại, xem đơn và hủy đơn khi còn ở trạng thái `PENDING`.
+- `EMPLOYEE`: xem danh sách đơn hàng cần xử lý, xác nhận đơn và cập nhật tiến độ (`PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED`).
+- `ADMIN`: thêm mới, cập nhật thông tin, điều chỉnh tồn kho (có kiểm soát phiên bản) và ngừng kinh doanh món ăn.
 
-- **Xác thực & Phân quyền (RBAC):** Đăng ký tài khoản, đăng nhập cấp token JWT bất đối xứng (RS256), in-memory rate limiting tại Filter chống brute-force. Ba vai trò độc lập:
-  - `CUSTOMER`: Duyệt thực đơn, quản lý giỏ hàng, đặt đơn, xem và hủy đơn của mình (khi ở `PENDING`).
-  - `EMPLOYEE`: Tra cứu danh sách đơn cần xử lý, xác nhận đơn và cập nhật tiến độ (`CONFIRMED`, `PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED`).
-  - `ADMIN`: Quản trị thực đơn (thêm, cập nhật giá/tồn kho, ngừng kinh doanh món ăn).
-- **Thực đơn & Giỏ hàng:** Xem danh sách món ăn, lọc theo danh mục, tìm kiếm theo từ khóa; giỏ hàng lưu theo từng tài khoản khách hàng.
-- **Tạo đơn hàng (Checkout):** Trừ tồn kho và làm rỗng giỏ hàng đồng bộ trong **một database transaction duy nhất**. Lưu snapshot cố định tên và đơn giá món ăn tại thời điểm mua.
-- **Vòng đời đơn hàng:** Tự động hoàn lại tồn kho khi đơn chuyển sang `CANCELLED` (áp dụng cả khi khách hủy hoặc nhân viên hủy).
+Khi tạo đơn hàng, backend tự lấy danh sách món và đơn giá từ giỏ hàng, lưu snapshot tên và giá tại thời điểm mua, trừ tồn kho và dọn giỏ trong cùng một transaction. Khi đơn bị hủy (khách hủy ở `PENDING` hoặc nhân viên hủy ở `PENDING`, `CONFIRMED`, `PROCESSING`), tồn kho được hoàn lại đúng một lần.
 
----
+## Công nghệ sử dụng
 
-## 2. Kiến trúc & Cấu trúc mã nguồn
+- Java 21, Spring Boot 3.5.16
+- Spring Web, Spring Security (JWT RS256, BCrypt cost 10), Spring Data JPA / Hibernate 6 (`open-in-view: false`)
+- MySQL 8.4 (InnoDB `REPEATABLE READ`), Flyway Core + Flyway MySQL
+- SpringDoc OpenAPI 2.8.17
+- JUnit 5, Mockito, Testcontainers (MySQL 8.4), ArchUnit 1.4.1, k6
 
-Mã nguồn được tổ chức theo **kiến trúc phân tầng kỹ thuật (Package-by-Layer)** với ranh giới trách nhiệm rõ ràng (API → Nghiệp vụ → Truy cập dữ liệu):
+## Kiến trúc tổng quan
 
-- [**`controller`**](file:///src/main/java/org/example/controller): Tiếp nhận HTTP/JSON, kiểm tra ràng buộc đầu vào (`@Valid`), bóc tách `CurrentUser`.
-- [**`service`**](file:///src/main/java/org/example/service): Xử lý quy tắc nghiệp vụ, quản lý giao dịch (`@Transactional`). Tầng nghiệp vụ **độc lập hoàn toàn với web framework và thư viện DB** (được kiểm tra tự động bởi ArchUnit).
-- [**`repository`**](file:///src/main/java/org/example/repository): Truy cập dữ liệu thông qua Spring Data JPA.
-- [**`entity`**](file:///src/main/java/org/example/entity): Các JPA entity (`User`, `Food`, `Cart`, `Order`...) và enums nghiệp vụ (`OrderStatus`, `OrderType`, `PaymentMethod`).
-- [**`dto`**](file:///src/main/java/org/example/dto): Request / Response DTOs.
-- [**`config`** & **`platform`**](file:///src/main/java/org/example/platform): Cấu hình Spring Security, JWT RS256, BCrypt, bộ lọc IP rate limiter.
-- [**`common`** & **`shared`**](file:///src/main/java/org/example/common): Xử lý ngoại lệ tập trung (`GlobalErrors`, `BusinessException`), tiện ích xác thực người dùng.
+Hệ thống tổ chức theo kiến trúc phân tầng kỹ thuật (`controller` -> `service` -> `repository` -> `entity`), giữ xác thực stateless bằng JWT RS256, tách ranh giới giao dịch tại tầng `service` và tắt OSIV (`spring.jpa.open-in-view: false`). Quy tắc phụ thuộc được kiểm chứng tự động bằng ArchUnit sao cho tầng `service` không phụ thuộc trực tiếp vào Web MVC, Hibernate hay `JpaRepository.flush`.
 
-```text
-src/main/java/org/example/
-├── controller/       # AuthController, FoodController, CartController, OrderController
-├── service/          # RegisterService, LoginService, FoodService, CartService, OrderService
-├── repository/       # AccountRepository, FoodRepository, CartRepository, OrderRepository
-├── entity/           # User, Food, Category, Cart, CartItem, Order, OrderItem, enums
-├── dto/              # Request / Response DTOs
-├── config/           # SecurityConfiguration
-├── platform/         # BCryptPasswordHasher, LocalRsaTokenIssuer, LoginIpFilter...
-├── common/           # BusinessException, GlobalErrors, CurrentUser, ApiError
-└── shared/api/       # AuthenticatedUser, Role
-```
+## Cài đặt và chạy thử
 
----
+### 1. Sinh cặp khóa RSA cho JWT
 
-## 3. Cài đặt và khởi chạy
+Yêu cầu Python 3 với thư viện `cryptography==50.0.2`:
 
-### Yêu cầu môi trường
-- Java 21 trở lên
-- Docker & Docker Compose
-- Python 3 (thư viện `cryptography==50.0.2` để sinh cặp khóa RSA cho JWT)
-
-### Bước 1: Chuẩn bị cặp khóa RSA cho JWT
 ```sh
 python3 -m venv .venv
 
@@ -69,144 +43,185 @@ python3 -m venv .venv
 .\.venv\Scripts\python scripts/generate-keys.py
 ```
 
-### Bước 2: Khởi chạy hệ thống
+### 2. Khởi chạy bằng Docker Compose
 
-#### Cách 1: Sử dụng Docker Compose (Khuyên dùng)
 ```sh
-# Chuẩn bị bản sao khóa phân quyền cho container Docker
+# Chuẩn bị khóa cho container backend
 python scripts/prepare-docker-keys.py
 
-# Khởi chạy MySQL và Backend
+# Khởi chạy MySQL 8.4 và Backend (Flyway tự động baseline V1 và nâng cấp V2)
 docker compose up --build -d
 
-# Nạp dữ liệu mẫu vào MySQL (chạy một lần)
+# Nạp dữ liệu mẫu (chạy một lần sau khi container sẵn sàng)
 docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /opt/byteme/seed.sql'
 ```
 
-#### Cách 2: Chạy trực tiếp trên máy host (Local JVM)
-1. Chạy riêng container MySQL:
-   ```sh
-   docker compose up mysql -d
-   ```
-2. Khởi chạy backend qua Maven Wrapper:
-   - **Linux / macOS**:
-     ```sh
-     DB_URL=jdbc:mysql://localhost:3306/starter DB_USERNAME=starter DB_PASSWORD=local-development-only ./mvnw spring-boot:run
-     ```
-   - **Windows (PowerShell)**:
-     ```powershell
-     $env:DB_URL="jdbc:mysql://localhost:3306/starter"; $env:DB_USERNAME="starter"; $env:DB_PASSWORD="local-development-only"; .\mvnw.cmd spring-boot:run
-     ```
+*(Có thể truyền biến môi trường `SERVER_PORT` và `DB_PORT` nếu cổng mặc định `8080` / `3306` đang được dùng.)*
 
-### Bước 3: Tài khoản thử nghiệm (Seed Accounts)
-Sau khi nạp `seed.sql`, hệ thống có sẵn các tài khoản với mật khẩu chung là **`ByteMeDemo!2026`**:
-- **ADMIN:** `admin@byteme.example` (thêm, sửa, ngừng kinh doanh món)
-- **EMPLOYEE:** `huong.employee@byteme.example` hoặc `nam.employee@byteme.example` (tiếp nhận & xử lý đơn)
-- **CUSTOMER:** `an.customer@byteme.example`, `binh.customer@byteme.example` (đặt món, quản lý giỏ hàng)
+### 3. Hoặc chạy trực tiếp trên máy host
 
-Sinh nhanh token JWT fixture để kiểm tra phân quyền:
+Khởi chạy container MySQL:
+
+```sh
+docker compose up mysql -d
+```
+
+Sau đó chạy ứng dụng Spring Boot:
+
+```sh
+# Linux / macOS:
+DB_URL=jdbc:mysql://localhost:3306/starter DB_USERNAME=starter DB_PASSWORD=local-development-only ./mvnw spring-boot:run
+```
+
+```powershell
+# Windows (PowerShell):
+$env:DB_URL="jdbc:mysql://localhost:3306/starter"; $env:DB_USERNAME="starter"; $env:DB_PASSWORD="local-development-only"; .\mvnw.cmd spring-boot:run
+```
+
+### 4. Khởi tạo CSDL và Flyway migration
+
+Khi chạy với Docker Compose, MySQL khởi tạo lược đồ nền từ `src/main/resources/db/schema.sql`. Khi ứng dụng Spring Boot khởi động với `spring.jpa.hibernate.ddl-auto: validate`, `Phase1BaselineValidator` kiểm tra 7 bảng nền, các cột bắt buộc và tính hợp lệ dữ liệu trước khi Flyway đánh dấu `V1__init_baseline_schema.sql` (`BASELINE`) và chạy `V2__phase2_concurrency_and_constraints.sql` (thêm 3 cột `version`, 5 ràng buộc `CHECK` và 3 composite index). Với cơ sở dữ liệu trống, Flyway thực thi tuần tự `V1` rồi `V2`; dữ liệu mẫu `seed.sql` được tách riêng khỏi thư mục migration.
+
+### 5. Tài khoản mẫu sau khi nạp `seed.sql`
+
+Mật khẩu chung cho các tài khoản mẫu trong `seed.sql` là `ByteMeDemo!2026`:
+- `ADMIN`: `admin@byteme.example`
+- `EMPLOYEE`: `huong.employee@byteme.example`, `nam.employee@byteme.example`
+- `CUSTOMER`: `an.customer@byteme.example`, `binh.customer@byteme.example`, `chi.customer@byteme.example`
+
+Để lấy nhanh token mẫu phục vụ thử API cục bộ:
+
 ```sh
 bash scripts/issue-local-tokens.sh
 ```
 
----
+## Cải tiến chính ở pha 2
 
-## 4. Danh sách API (18 Use Cases)
+Các thay đổi thiết kế chi tiết được ghi trong bộ ADR ([ADR-001](docs/phase2/adr/ADR-001-concurrency-and-transaction-protocol.md) đến [ADR-004](docs/phase2/adr/ADR-004-deferred-scope-and-runtime-policy.md)):
 
-| UC | Method | Endpoint | Quyền hạn | Mô tả tóm tắt |
+1. **Kiểm soát đồng thời giỏ hàng, checkout và hoàn kho (`ADR-001`):**
+   - Khóa dòng `users` bằng `SELECT ... FOR UPDATE` (`UserRepository.lockIdForUpdate`) làm truy vấn đầu tiên trong các transaction ghi giỏ hàng và checkout, ngăn lost update giỏ hàng, lỗi trùng `uq_carts_user` và double checkout cùng tài khoản dưới mức cô lập `REPEATABLE READ`.
+   - Trừ và hoàn tồn kho dùng câu lệnh UPDATE điều kiện nguyên tử kết hợp `@Version` (`FoodRepositoryImpl.decrementStockAtomic` / `incrementStockAtomic`) kèm đồng bộ L1 cache chọn lọc qua `PersistenceContextSync.refreshIfManaged`, tránh xóa toàn bộ `EntityManager`. Khi trừ kho thất bại (`updated == 0`), `FoodService.reserveStock()` khóa đọc qua `findByIdForUpdate` để phân biệt đúng `409 FOOD_UNAVAILABLE` và `409 INSUFFICIENT_STOCK`.
+   - Sắp xếp món ăn theo `foodId ASC` khi khóa và cập nhật tồn kho để tránh deadlock AB-BA nhưng vẫn giữ thứ tự hiển thị của giỏ hàng trong `OrderDto.items`.
+   - Chuyển trạng thái đơn hàng dùng UPDATE nguyên tử kiểm tra cả `status` và `version` (`OrderRepositoryImpl`), chỉ cho phép hoàn kho khi `affectedRows == 1`.
+   - Ánh xạ các lỗi khóa/lạc quan và `TransactionSystemException` có nguyên nhân deadlock `1213` hoặc lock-wait timeout `1205` sang HTTP `409` với thông điệp trung lập, không lộ SQL thô hay PII.
+
+2. **Hợp đồng `ETag` và `If-Match` cho cập nhật món ăn (`ADR-002`):**
+   - Bổ sung trường `version` trên `Food` / `FoodDto` và trả header `ETag` trên `GET /api/foods/{id}`, `POST /api/foods`, `PUT /api/foods/{id}`.
+   - Khi `PUT /api/foods/{id}` có truyền `stockQuantity`, client bắt buộc gửi `If-Match` hoặc `expectedVersion`; thiếu trả `428 VERSION_PRECONDITION_REQUIRED`, lệch phiên bản trả `409 CONCURRENCY_CONFLICT`. Cập nhật metadata (`stockQuantity == null`) tiếp tục tương thích ngược.
+
+3. **Flyway migration và tối ưu truy vấn (`ADR-003`):**
+   - Kích hoạt Flyway (`baseline-on-migrate: true`, `baseline-version: 1`) kết hợp `spring.jpa.hibernate.ddl-auto: validate` và `Phase1BaselineValidator` để chặn baseline nhầm DB lạ hoặc dữ liệu không hợp lệ trước khi chạy `V1` / `V2` (`version`, 5 ràng buộc `CHECK`, 3 composite index). `seed.sql` được tách riêng khỏi thư mục migration.
+   - `OrderRepository.findPage` tách 2 bước (`findPageIds` có phân trang trên khóa chính rồi `findAllWithItemsByIds` với `LEFT JOIN FETCH`), giữ cố định số câu truy vấn đọc trang đơn hàng ở mức <= 3 câu SQL và loại bỏ cảnh báo `HHH000104`.
+
+4. **Truy vết request và giới hạn phạm vi (`ADR-004`):**
+   - `CorrelationIdFilter` đọc hoặc sinh `X-Correlation-Id`, ghi vào SLF4J MDC và header phản hồi.
+   - Cơ chế `Idempotency-Key` (`IMP-13`) giữ ở trạng thái `DEFERRED` (giới hạn của `400 EMPTY_CART` khi retry đã được nêu trong `openapi.yaml`); cấu hình pool mặc định HikariCP max 50 / Tomcat max 200 được giữ nguyên vì không ghi nhận cạn pool trong các kịch bản đo tải.
+
+## Danh sách API
+
+| UC | Method | Endpoint | Vai trò | Mô tả |
 | :--- | :--- | :--- | :--- | :--- |
-| **UC01** | POST | `/api/auth/register` | Public | Đăng ký tài khoản khách hàng |
-| **UC02** | POST | `/api/auth/token` | Public | Đăng nhập và nhận accessToken JWT |
-| **UC03** | GET | `/api/foods?categoryId=` | Public | Xem danh sách món ăn đang bán |
-| **UC04** | GET | `/api/foods/{id}` | Public | Xem chi tiết thông tin một món ăn |
-| **UC05** | GET | `/api/foods/search?q=&categoryId=` | Public | Tìm kiếm món ăn theo từ khóa và danh mục |
-| **UC06** | POST | `/api/foods` | ADMIN | Thêm món ăn mới vào thực đơn |
-| **UC07** | PUT | `/api/foods/{id}` | ADMIN | Cập nhật thông tin món ăn, giá bán, tồn kho |
-| **UC08** | DELETE | `/api/foods/{id}` | ADMIN | Ngừng kinh doanh món ăn (Soft delete) |
-| **UC09** | GET | `/api/cart` | CUSTOMER | Xem giỏ hàng hiện tại của khách |
-| **UC10** | POST | `/api/cart/items` | CUSTOMER | Thêm món ăn vào giỏ hàng |
-| **UC11** | PUT | `/api/cart/items/{cartItemId}` | CUSTOMER | Cập nhật số lượng món trong giỏ |
-| **UC12** | DELETE | `/api/cart/items/{cartItemId}` | CUSTOMER | Xóa món khỏi giỏ hàng |
-| **UC13** | POST | `/api/orders` | CUSTOMER | Tạo đơn hàng mới từ giỏ hàng hiện tại |
-| **UC14** | GET | `/api/orders/{orderId}` | CUSTOMER / EMPLOYEE | Xem chi tiết đơn hàng (khách chỉ xem đơn của mình) |
-| **UC15** | DELETE | `/api/orders/{orderId}` | CUSTOMER | Khách hủy đơn hàng của mình (khi ở PENDING) |
-| **UC16** | POST | `/api/orders/{orderId}/confirm` | EMPLOYEE | Tiếp nhận và xác nhận đơn hàng |
-| **UC17** | PUT | `/api/orders/{orderId}/status` | EMPLOYEE | Cập nhật trạng thái đơn (chế biến, giao hàng, hoàn thành, hủy) |
-| **UC18** | GET | `/api/orders?status=&orderType=&page=&size=` | EMPLOYEE | Tra cứu danh sách đơn hàng cần xử lý có phân trang |
+| UC01 | POST | `/api/auth/register` | Public | Đăng ký tài khoản khách hàng |
+| UC02 | POST | `/api/auth/token` | Public | Đăng nhập lấy accessToken JWT |
+| UC03 | GET | `/api/foods?categoryId=` | Public | Xem danh sách món đang bán |
+| UC04 | GET | `/api/foods/{id}` | Public | Xem chi tiết món (kèm `version` và `ETag`) |
+| UC05 | GET | `/api/foods/search?q=&categoryId=` | Public | Tìm kiếm món theo từ khóa và danh mục |
+| UC06 | POST | `/api/foods` | ADMIN | Tạo món ăn mới (trả `ETag`) |
+| UC07 | PUT | `/api/foods/{id}` | ADMIN | Cập nhật món (`If-Match` / `expectedVersion` khi sửa tồn kho) |
+| UC08 | DELETE | `/api/foods/{id}` | ADMIN | Ngừng kinh doanh món (soft delete) |
+| UC09 | GET | `/api/cart` | CUSTOMER | Xem giỏ hàng hiện tại |
+| UC10 | POST | `/api/cart/items` | CUSTOMER | Thêm món vào giỏ hàng |
+| UC11 | PUT | `/api/cart/items/{cartItemId}` | CUSTOMER | Cập nhật số lượng món trong giỏ |
+| UC12 | DELETE | `/api/cart/items/{cartItemId}` | CUSTOMER | Xóa món khỏi giỏ |
+| UC13 | POST | `/api/orders` | CUSTOMER | Tạo đơn hàng từ giỏ |
+| UC14 | GET | `/api/orders/{orderId}` | CUSTOMER / EMPLOYEE | Xem chi tiết đơn hàng |
+| UC15 | DELETE | `/api/orders/{orderId}` | CUSTOMER | Hủy đơn ở trạng thái `PENDING` |
+| UC16 | POST | `/api/orders/{orderId}/confirm` | EMPLOYEE | Xác nhận đơn hàng |
+| UC17 | PUT | `/api/orders/{orderId}/status` | EMPLOYEE | Cập nhật trạng thái đơn (`PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED`) |
+| UC18 | GET | `/api/orders?status=&orderType=&page=&size=` | EMPLOYEE / CUSTOMER | Tra cứu danh sách đơn phân trang |
 
----
+## Kiểm thử và đo tải
 
-## 5. Quy trình Đặt hàng & Vòng đời đơn
+Chạy các bài unit test, WebMvc test và ArchUnit không cần Docker:
 
-### Tạo đơn hàng (`POST /api/orders`)
-Client không gửi danh sách món hay đơn giá; hệ thống tự đọc từ giỏ hàng hiện tại và tính toán tổng tiền.
-
-- **Đơn ăn tại chỗ (`DINE_IN`):**
-  ```json
-  {
-    "orderType": "DINE_IN",
-    "tableNumber": "B05",
-    "paymentMethod": "CASH",
-    "note": "Ít cay"
-  }
-  ```
-  *Phương thức thanh toán:* `CASH` hoặc `BANK_TRANSFER`.
-
-- **Đơn giao hàng (`DELIVERY`):**
-  ```json
-  {
-    "orderType": "DELIVERY",
-    "recipientName": "Nguyễn Văn A",
-    "shippingPhone": "0900000004",
-    "shippingAddress": "123 Đường ABC, Phường 1, Quận 1",
-    "paymentMethod": "COD"
-  }
-  ```
-  *Phương thức thanh toán:* `COD` hoặc `BANK_TRANSFER`.
-
-### Vòng đời trạng thái đơn hàng
+```sh
+# Linux / macOS:
+./mvnw test -Dtest="!*IntegrationTest,!DatabaseDesignTests,!DatabaseMigrationAndQueryTests,!ConcurrencyCorrectnessTests"
 ```
-[PENDING] ──► [CONFIRMED] ──► [PROCESSING] ──(DINE_IN)──────────► [COMPLETED]
-    │              │                │
-    │              │                └──(DELIVERY)──► [SHIPPING] ──► [COMPLETED]
-    │              │                                     │
-    └──────────────┴─────────────────────────────────────┴──────► [CANCELLED]
+
+```powershell
+# Windows (PowerShell):
+.\mvnw.cmd test "-Dtest=!*IntegrationTest,!DatabaseDesignTests,!DatabaseMigrationAndQueryTests,!ConcurrencyCorrectnessTests"
 ```
-- Khách hàng chỉ được hủy đơn khi ở trạng thái `PENDING`.
-- Nhân viên có quyền hủy đơn ở `PENDING`, `CONFIRMED` hoặc `PROCESSING`.
-- Khi đơn chuyển sang `CANCELLED`, hệ thống tự động hoàn lại tồn kho trong cùng database transaction.
 
----
+Chạy toàn bộ 111 bài test trên 14 lớp kiểm thử (yêu cầu Docker cho Testcontainers MySQL 8.4):
 
-## 6. Kiểm thử
+```sh
+# Linux / macOS:
+./mvnw test
 
-- **Unit & Architecture Test (không yêu cầu Docker):**
-  ```sh
-  ./mvnw test -Dtest="!*IntegrationTest,!DatabaseDesignTests"
-  ```
-  *Kiểm tra nghiệp vụ, bảo mật MockMvc và kiểm tra quy tắc phân tầng bằng ArchUnit ([`ArchitectureTest.java`](file:///src/test/java/org/example/ArchitectureTest.java)).*
+# Windows (PowerShell):
+.\mvnw.cmd test
+```
 
-- **Toàn bộ Test Suites (yêu cầu Docker daemon cho Testcontainers):**
-  ```sh
-  ./mvnw test
-  ```
+Chạy kiểm thử API end-to-end trên stack Docker Compose đang chạy và kiểm tra script reset CSDL:
 
-- **Kiểm thử kịch bản API tự động (Black-box Test):**
-  ```sh
-  python -X utf8 scripts/test-endpoints.py
-  ```
+```sh
+python -X utf8 scripts/test-endpoints.py
+python -X utf8 scripts/test_reset_database.py
+```
 
-- **Đo tải & Báo cáo bảo mật:**
-  - Kịch bản k6 trên Kaggle CPU: [kaggle/results/phase1-baseline/README.md](kaggle/results/phase1-baseline/README.md).
-  - Đánh giá OWASP ZAP & kiểm tra phân quyền BOLA: [docs/security-report.md](docs/security-report.md).
+Tóm tắt kết quả xác minh đã chạy trên code hiện tại:
+- **Maven Test Suite (`.\mvnw.cmd -B test`):** 111/111 đạt (0 fail, 0 error, 0 skip), gồm kiểm thử kiến trúc `ArchitectureTest` (5/5), kiểm thử đồng thời `ConcurrencyCorrectnessTests` C01–C11 trên MySQL 8.4 (11/11), `DatabaseMigrationAndQueryTests` (6/6), `OrderIntegrationTest` (14/14), `DatabaseDesignTests` (10/10), `AuthIntegrationTest` (8/8) và các unit/WebMvc test.
+- **Docker Compose End-to-End (scripts/test-endpoints.py):** 203/203 đạt (`cleanupVerified=True`, `fatal=None`). Kiểm tra `docker compose restart backend` sau đó xác nhận ứng dụng phục hồi HTTP `200` với 17 món `ACTIVE`.
+- **Database Reset Harness (`scripts/test_reset_database.py`):** 7/7 đạt.
+- **Đo tải đối chứng Pha 1 vs Pha 2:**
+  - Bộ số liệu cục bộ (Windows + MySQL 8.4 container): chi tiết tại [docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md](docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md) và [docs/phase2/benchmarks-local/all_results.json](docs/phase2/benchmarks-local/all_results.json).
+  - Bộ số liệu Kaggle Cloud CPU (4 vCPU AMD EPYC 7B12, Ubuntu 24.04.5, MySQL 8.0.46): chi tiết tại [kaggle/results/phase2-final-kaggle/README.md](kaggle/results/phase2-final-kaggle/README.md). Trên Kaggle, `B5` cải thiện hiệu quả truy vấn (`7.0` xuống `3.0` SELECT/request, RPS tăng từ `626.73` lên `657.11`, `P95` giảm từ `67.65ms` xuống `54.58ms`), `B6` cải thiện tính đúng đắn (`0` HTTP `5xx` so với `7` ở pha 1, bảo toàn 100% tồn kho 5 món thử nghiệm), và `B4` không phát sinh lỗi `Duplicate entry` (0 lỗi so với 3 ở pha 1) nhưng suy giảm hiệu năng do tranh chấp khóa dòng `users` khi 100 VU ghi đồng thời trên 3 tài khoản (RPS giảm từ `625.71` xuống `274.23`, `P95` lên `397.10ms`, vượt ngưỡng `300ms`). Trạng thái `COMPLETE` của notebook Kaggle xác nhận toàn bộ phép đo đã hoàn tất, không đồng nghĩa mọi ngưỡng k6 đều đạt (`B0`, `B1`, `B4` vượt ngưỡng độ trễ trên phần cứng 4 vCPU).
 
----
+## Cấu trúc thư mục
 
-## 7. Tài liệu kỹ thuật chi tiết
+```text
+.
+├── docs/
+│   ├── architecture-single-restaurant.md
+│   ├── database-design.md
+│   ├── Project KTPM.md
+│   ├── security-report.md
+│   └── phase2/                  # Đặc tả, ADR, báo cáo kiểm thử, so sánh và phát hành Pha 2
+├── kaggle/
+│   ├── results/
+│   │   ├── phase1-baseline/     # Baseline lịch sử Pha 1
+│   │   └── phase2-final-kaggle/ # Kết quả đối chứng Pha 1 vs Pha 2 trên Kaggle CPU
+│   └── script/                  # Notebook và 8 kịch bản k6 (B0–B7)
+├── scripts/                     # Sinh khóa RSA, chạy API E2E, reset DB, chạy benchmark cục bộ
+├── src/main/java/org/example/
+│   ├── common/                  # BusinessException, GlobalErrors, CurrentUser
+│   ├── config/                  # SecurityConfiguration
+│   ├── controller/              # REST controllers (Auth, Food, Cart, Order)
+│   ├── dto/                     # Request / Response DTOs
+│   ├── entity/                  # JPA entities (Food, Order, CartItem có @Version) và enums
+│   ├── platform/                # Bảo mật JWT RS256, BCrypt, rate limit, Flyway validator, CorrelationIdFilter
+│   ├── repository/              # Spring Data JPA, FoodRepositoryImpl, OrderRepositoryImpl, PersistenceContextSync
+│   ├── service/                 # Xử lý nghiệp vụ & transaction
+│   └── shared/api/              # AuthenticatedUser, Role
+└── src/main/resources/
+    ├── application.yml
+    ├── static/openapi.yaml
+    └── db/                      # schema.sql, seed.sql, migration/{V1,V2}
+```
 
-| Tài liệu | Đường dẫn | Nội dung chính |
-| :--- | :--- | :--- |
-| **Kiến trúc hệ thống** | [docs/architecture-single-restaurant.md](docs/architecture-single-restaurant.md) | Phân tầng theo nhiệm vụ, sequence diagrams tạo đơn & hủy đơn, quy tắc transaction |
-| **Thiết kế CSDL** | [docs/database-design.md](docs/database-design.md) | Schema 7 bảng MySQL, khóa ngoại, chỉ mục, snapshot giá và múi giờ UTC |
-| **Đặc tả Use Cases** | [docs/Project KTPM.md](<docs/Project KTPM.md>) | Đặc tả chi tiết 18 use cases (UC01–UC18), actors, điều kiện tiên quyết và mã lỗi |
-| **Báo cáo Bảo mật** | [docs/security-report.md](docs/security-report.md) | Kết quả quét lỗ hổng OWASP ZAP và kiểm thử phân quyền BOLA |
+## Tài liệu chi tiết
+
+- [Danh mục tài liệu Pha 2](docs/phase2/README.md)
+- [Báo cáo tổng hợp đồ án Pha 1 + Pha 2](docs/phase2/ByteMe_Phase1_Phase2_Final_Report.md)
+- [Báo cáo triển khai kỹ thuật Pha 2](docs/phase2/PHASE2_IMPLEMENTATION_REPORT.md)
+- [Báo cáo kiểm thử Pha 2](docs/phase2/PHASE2_TEST_REPORT.md)
+- [So sánh thực nghiệm Pha 1 vs Pha 2 (Local & Kaggle)](docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md)
+- [Báo cáo hoàn thiện phát hành cuối](docs/phase2/FINAL_RELEASE_REPORT.md)
+- [Checklist nghiệm thu phát hành](docs/phase2/FINAL_RELEASE_CHECKLIST.md)
+- [Đặc tả kiến trúc Pha 1](docs/architecture-single-restaurant.md)
+- [Thiết kế CSDL Pha 1](docs/database-design.md)
+- [Đặc tả 18 Use Cases](<docs/Project KTPM.md>)
+- [Báo cáo bảo mật OWASP ZAP & BOLA](docs/security-report.md)

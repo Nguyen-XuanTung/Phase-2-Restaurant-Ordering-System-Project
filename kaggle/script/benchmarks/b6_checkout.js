@@ -4,6 +4,8 @@ import { Counter } from "k6/metrics";
 
 export const checkoutDeadlocks = new Counter("checkout_deadlocks");
 export const checkoutSuccess = new Counter("checkout_success");
+export const checkoutConflicts409 = new Counter("checkout_conflicts_409");
+export const checkoutEmptyCart400 = new Counter("checkout_empty_cart_400");
 export const checkoutErrors = new Counter("checkout_errors");
 
 export const options = {
@@ -66,15 +68,20 @@ export default function (data) {
 
   if (resOrder.status === 201) {
     checkoutSuccess.add(1);
-  } else if (resOrder.status === 500) {
+  } else if (resOrder.status === 409) {
+    checkoutConflicts409.add(1);
+  } else if (resOrder.status === 400) {
+    checkoutEmptyCart400.add(1);
+  } else if (resOrder.status >= 500) {
     checkoutDeadlocks.add(1);
   } else {
     checkoutErrors.add(1);
   }
 
   check(resOrder, {
-    "POST /api/orders status is 201 or handled": (r) =>
-      r.status === 201 || r.status === 400 || r.status === 500,
+    "POST /api/orders status is 201/400/409": (r) =>
+      r.status === 201 || r.status === 400 || r.status === 409,
+    "POST /api/orders zero HTTP 5xx": (r) => r.status < 500,
   });
 
   sleep(0.1);

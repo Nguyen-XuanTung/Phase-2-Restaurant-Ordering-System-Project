@@ -8,16 +8,31 @@ import os
 import sys
 import json
 import time
+import shutil
 import subprocess
 from pathlib import Path
 
-WORKSPACE_ROOT = Path(__file__).resolve().parent.parent.parent
-REPO_ROOT = WORKSPACE_ROOT / "Phase-2-Restaurant-Ordering-System-Project"
-TOOLS_DIR = WORKSPACE_ROOT / "tools"
-K6_EXE = TOOLS_DIR / "k6.exe"
+REPO_ROOT = Path(__file__).resolve().parents[1]
 BENCHMARKS_DIR = REPO_ROOT / "kaggle" / "script" / "benchmarks"
-TARGET_DIR = REPO_ROOT / "target" / "benchmarks"
+TARGET_DIR = Path(os.environ.get("BYTEME_BENCH_OUT_DIR", str(REPO_ROOT / "target" / "benchmarks")))
 RESET_SQL = REPO_ROOT / "scripts" / "reset-db.sql"
+DB_CONTAINER = os.environ.get("BYTEME_BENCH_MYSQL_CONTAINER", "byteme-bench-mysql")
+
+
+def find_k6_executable() -> str:
+    env_bin = os.environ.get("K6_BIN")
+    if env_bin:
+        return env_bin
+    local_win = REPO_ROOT.parent / "tools" / "k6.exe"
+    if local_win.is_file():
+        return str(local_win)
+    path_bin = shutil.which("k6")
+    if path_bin:
+        return path_bin
+    raise FileNotFoundError("Could not locate k6 binary. Set K6_BIN or add k6 to PATH.")
+
+
+K6_EXE = find_k6_executable()
 
 TARGET_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -74,10 +89,21 @@ BENCHMARKS = [
 
 def reset_database():
     print("[*] Resetting database via scripts/reset-db.sql...")
-    cmd = (
-        f'cmd.exe /c "docker exec -i byteme-bench-mysql mysql -ustarter -plocal-development-only starter < \"{RESET_SQL}\""'
+    sql_text = RESET_SQL.read_text(encoding="utf-8")
+    db_user = os.environ.get("DB_USERNAME", "starter")
+    db_password = os.environ.get("DB_PASSWORD", "local-development-only")
+    res = subprocess.run(
+        [
+            "docker", "exec", "-i",
+            "-e", f"MYSQL_PWD={db_password}",
+            DB_CONTAINER,
+            "mysql", "--batch", f"-u{db_user}", "starter",
+        ],
+        input=sql_text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
-    res = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     if res.returncode != 0:
         print(f"[!] Warning: DB reset failed: {res.stderr}")
     else:
@@ -100,6 +126,7 @@ def run_single_benchmark(b_info):
     cmd = [
         str(K6_EXE),
         "run",
+        "--summary-trend-stats=avg,min,med,max,p(90),p(95),p(99)",
         "--summary-export", str(json_out),
         str(script_path),
     ]
@@ -144,7 +171,7 @@ def run_single_benchmark(b_info):
                 "p95_ms": duration.get("p(95)", 0.0),
                 "p99_ms": duration.get("p(99)", duration.get("max", 0.0)),
                 "max_ms": duration.get("max", 0.0),
-                "fail_rate": failed.get("rate", failed.get("value", 0.0)) * 100,
+                "fail_rate": failed.get("value", failed.get("rate", 0.0)) * 100,
             }
             print(f"    RPS:      {summary['rps']:.2f}")
             print(f"    P50:      {summary['p50_ms']:.2f} ms")
