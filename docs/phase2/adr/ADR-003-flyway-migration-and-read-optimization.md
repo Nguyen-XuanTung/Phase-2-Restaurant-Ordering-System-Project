@@ -158,7 +158,9 @@
 2. **Hoàn tác `IMP-10` (Indexes):** Gỡ `CREATE INDEX` khỏi `V2` (hoặc `DROP INDEX ... ON ...` trong migration tiếp theo / `U2`).
 3. **Hoàn tác `OD-05` / `V2` Migration:**
    - Do MySQL tự động commit DDL ngầm định, **bắt buộc sao lưu (`mysqldump`) trước khi chạy `V2` trên dữ liệu thật**.
-   - Nếu `V2` lỗi hoặc phải hạ cấp, chạy `U2__phase2_rollback.sql` (`ALTER TABLE ... DROP CHECK ...`, `DROP INDEX ...`, `DROP COLUMN version`) hoặc restore từ bản sao lưu `mysqldump`, sau đó xử lý bảng `flyway_schema_history`.
+   - Nếu `V2` lỗi hoặc phải hạ cấp, chạy `docs/phase2/migrations/U2__phase2_rollback_manual.sql` hoặc restore từ bản sao lưu `mysqldump`, sau đó xử lý bảng `flyway_schema_history`.
+   - **Phát hiện và hiệu chỉnh `ERROR 1553` trên MySQL 8.4:** Trong `V1`, khóa ngoại `fk_orders_user` trên `orders(user_id)` dùng chỉ mục ẩn cùng tên. Khi `V2` tạo `idx_orders_user_status_created (user_id, status, created_at DESC, id DESC)`, MySQL 8.4 InnoDB tự động xóa chỉ mục `fk_orders_user` và gắn khóa ngoại `fk_orders_user` vào chỉ mục kết hợp mới. Do đó, script `U2` phải tạo lại `CREATE INDEX fk_orders_user ON orders (user_id);` **trước** khi thực hiện `DROP INDEX idx_orders_user_status_created ON orders;`, nếu không MySQL 8.4 sẽ từ chối bằng `ERROR 1553 (HY000)` trong khi lệnh `DROP INDEX` trước đó đã tự động commit. Quy trình này đã được kiểm chứng trên MySQL 8.4 cô lập trong `DatabaseMigrationAndQueryTests#u2ManualRollbackRestoresFkIndexPreservesDataAndAllowsCleanV2Remigration`, bảo toàn nguyên vẹn ràng buộc khóa ngoại `fk_orders_user` và cho phép migrate lại `V2` sạch sẽ.
+   - **Lưu ý trung thực về `EXPLAIN`:** Chỉ mục B-tree hỗ trợ điều kiện tiền tố bình đẳng hoặc sắp xếp trên `orders` và `foods(status, category_id, id)`; với tìm kiếm `LOWER(f.name) LIKE '%keyword%'`, chỉ mục chỉ thu hẹp tập ứng viên khi lọc kèm `status` và `category_id` chứ không đánh chỉ mục trực tiếp được chuỗi con có wildcard đứng đầu.
 
 ---
 

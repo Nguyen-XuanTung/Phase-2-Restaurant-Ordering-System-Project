@@ -6,9 +6,12 @@ import org.example.common.BusinessException;
 import org.example.dto.FoodDto;
 import org.example.dto.FoodRequest;
 import org.example.service.FoodService;
+import org.example.shared.api.AuthenticatedUser;
+import org.example.shared.api.Role;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,8 +29,12 @@ public class FoodController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<FoodDto> getFoodById(@PathVariable Long id) {
-        return withEtag(ResponseEntity.ok(), foodService.getFoodById(id));
+    public ResponseEntity<FoodDto> getFoodById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        boolean isAdmin = user != null && user.role() == Role.ADMIN;
+        FoodDto dto = isAdmin ? foodService.getFoodByIdForAdmin(id) : foodService.getFoodById(id);
+        return withEtag(ResponseEntity.ok(), dto);
     }
 
     @GetMapping("/search")
@@ -52,9 +59,18 @@ public class FoodController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteFood(@PathVariable Long id) {
-        foodService.deleteFood(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> deleteFood(
+            @PathVariable Long id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        Long ifMatchVersion = parseIfMatchVersion(ifMatch);
+        FoodDto deleted = ifMatchVersion == null
+                ? foodService.deleteFood(id)
+                : foodService.deleteFood(id, ifMatchVersion);
+        var response = ResponseEntity.noContent();
+        if (deleted != null && deleted.version() != null) {
+            response.eTag("\"" + deleted.version() + "\"");
+        }
+        return response.build();
     }
 
     private static ResponseEntity<FoodDto> withEtag(ResponseEntity.BodyBuilder builder, FoodDto dto) {

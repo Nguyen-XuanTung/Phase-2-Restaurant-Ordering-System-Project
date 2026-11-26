@@ -50,6 +50,7 @@ SELECT TABLE_NAME, INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) A
 FROM information_schema.STATISTICS
 WHERE TABLE_SCHEMA = DATABASE()
   AND INDEX_NAME IN (
+      'fk_orders_user',
       'idx_foods_status_cat_id',
       'idx_orders_user_status_created',
       'idx_orders_status_type_created'
@@ -60,10 +61,14 @@ GROUP BY TABLE_NAME, INDEX_NAME;
 -- SECTION B: MANUAL ROLLBACK DDL (REVERSES V2 IN REVERSE ORDER)
 -- Run ONLY the statements corresponding to objects that exist in the schema.
 -- Note: Each statement commits implicitly in MySQL 8.4.
+-- Note: Creating `fk_orders_user` MUST happen BEFORE dropping `idx_orders_user_status_created`
+--       because MySQL 8.4 InnoDB implicitly dropped `fk_orders_user` during V2 and bound
+--       foreign key `fk_orders_user` to `idx_orders_user_status_created` (otherwise ERROR 1553).
 -- ----------------------------------------------------------------------------
 
--- 1. Drop composite indexes added in V2
+-- 1. Restore implicit FK index on orders(user_id) and drop composite indexes added in V2
 DROP INDEX `idx_orders_status_type_created` ON `orders`;
+CREATE INDEX `fk_orders_user` ON `orders` (`user_id`);
 DROP INDEX `idx_orders_user_status_created` ON `orders`;
 DROP INDEX `idx_foods_status_cat_id` ON `foods`;
 

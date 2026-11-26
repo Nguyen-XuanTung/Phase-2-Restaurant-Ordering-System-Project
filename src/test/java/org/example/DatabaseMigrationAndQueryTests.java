@@ -42,6 +42,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -290,6 +292,150 @@ class DatabaseMigrationAndQueryTests {
                 rootDb.execute("DROP DATABASE IF EXISTS `" + schema + "`");
             }
         }
+    }
+
+    @Test
+    void u2ManualRollbackRestoresFkIndexPreservesDataAndAllowsCleanV2Remigration() throws Exception {
+        String baseUrl = FRESH_MYSQL.getJdbcUrl().replace("/byteme_fresh_migration", "/mysql");
+        var rootDb = new JdbcTemplate(new DriverManagerDataSource(baseUrl, "root", FRESH_MYSQL.getPassword()));
+        String schema = "u2_rollback_test";
+        try {
+            rootDb.execute("DROP DATABASE IF EXISTS `" + schema + "`");
+            rootDb.execute("CREATE DATABASE `" + schema + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci");
+            var testDs = new DriverManagerDataSource(baseUrl.replace("/mysql", "/" + schema), "root", FRESH_MYSQL.getPassword());
+            var testDb = new JdbcTemplate(testDs);
+
+            // 1. Apply V1 only and confirm implicit fk_orders_user index exists
+            Flyway.configure()
+                    .dataSource(testDs)
+                    .locations("classpath:db/migration")
+                    .target("1")
+                    .load()
+                    .migrate();
+            List<String> v1OrderIndexes = testDb.queryForList("""
+                    SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders'
+                    """, String.class);
+            assertTrue(v1OrderIndexes.contains("fk_orders_user"), "V1 orders indexes: " + v1OrderIndexes);
+
+            // 2. Apply V2 and confirm InnoDB replaced fk_orders_user with idx_orders_user_status_created
+            Flyway.configure()
+                    .dataSource(testDs)
+                    .locations("classpath:db/migration")
+                    .validateOnMigrate(true)
+                    .callbacks(new Phase1BaselineValidator())
+                    .load()
+                    .migrate();
+            List<String> v2OrderIndexes = testDb.queryForList("""
+                    SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders'
+                    """, String.class);
+            assertTrue(v2OrderIndexes.contains("idx_orders_user_status_created"));
+            assertFalse(v2OrderIndexes.contains("fk_orders_user"),
+                    "InnoDB drops implicit fk_orders_user once composite index on (user_id, ...) is created: " + v2OrderIndexes);
+
+            // 3. Seed baseline data and verify totals before rollback
+            new ResourceDatabasePopulator(new ClassPathResource("db/seed.sql")).execute(testDs);
+            Map<String, Long> expectedCounts = Map.of(
+                    "users", 8L, "categories", 6L, "foods", 18L, "carts", 5L,
+                    "cart_items", 6L, "orders", 8L, "order_items", 16L);
+            Map<Long, BigDecimal> expectedTotals = Map.of(
+                    1001L, new BigDecimal("180000.00"), 1002L, new BigDecimal("77000.00"),
+                    1003L, new BigDecimal("126000.00"), 1004L, new BigDecimal("130000.00"),
+                    1005L, new BigDecimal("152000.00"), 1006L, new BigDecimal("90000.00"),
+                    1007L, new BigDecimal("110000.00"), 1008L, new BigDecimal("125000.00"));
+
+            // 4. Execute Section B DDL statements directly from docs/phase2/migrations/U2__phase2_rollback_manual.sql
+            List<String> rollbackStatements = parseU2RollbackStatements(Path.of("docs/phase2/migrations/U2__phase2_rollback_manual.sql"));
+            assertFalse(rollbackStatements.isEmpty());
+            for (String stmt : rollbackStatements) {
+                testDb.execute(stmt);
+            }
+
+            // 5. Verify post-rollback schema, FK enforcement, and 100% preserved data
+            Set<String> postOrderIndexes = Set.copyOf(testDb.queryForList("""
+                    SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders'
+                    """, String.class));
+            assertTrue(postOrderIndexes.contains("fk_orders_user"), "Rollback must restore fk_orders_user index");
+            assertFalse(postOrderIndexes.contains("idx_orders_user_status_created"));
+            assertFalse(postOrderIndexes.contains("idx_orders_status_type_created"));
+
+            assertEquals(0, testDb.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'version'
+                      AND TABLE_NAME IN ('foods', 'orders', 'cart_items')
+                    """, Integer.class));
+            assertEquals(0, testDb.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND CONSTRAINT_NAME IN ('chk_foods_stock_quantity', 'chk_foods_price',
+                          'chk_cart_items_quantity', 'chk_order_items_quantity', 'chk_order_items_unit_price')
+                    """, Integer.class));
+
+            // Foreign key fk_orders_user must remain active and enforce integrity
+            assertEquals(1, testDb.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders'
+                      AND CONSTRAINT_NAME = 'fk_orders_user' AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+                    """, Integer.class));
+            DataAccessException fkViolation = assertThrows(DataAccessException.class, () -> testDb.update("""
+                    INSERT INTO orders (user_id, status, order_type, table_number, payment_method, created_at, updated_at)
+                    VALUES (999999, 'PENDING', 'DINE_IN', 'B99', 'CASH', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                    """));
+            SQLException fkCause = assertInstanceOf(SQLException.class, fkViolation.getMostSpecificCause());
+            assertEquals(1452, fkCause.getErrorCode());
+
+            expectedCounts.forEach((table, count) -> assertEquals(count,
+                    testDb.queryForObject("SELECT COUNT(*) FROM " + table, Long.class), table));
+            expectedTotals.forEach((orderId, expected) -> assertEquals(0, expected.compareTo(
+                    testDb.queryForObject("SELECT COALESCE(SUM(unit_price * quantity), 0) FROM order_items WHERE order_id = ?",
+                            BigDecimal.class, orderId))));
+
+            // 6. Verify clean re-migration back to V2 after clearing V2 Flyway record
+            testDb.update("DELETE FROM flyway_schema_history WHERE version = '2'");
+            Flyway.configure()
+                    .dataSource(testDs)
+                    .locations("classpath:db/migration")
+                    .validateOnMigrate(true)
+                    .callbacks(new Phase1BaselineValidator())
+                    .load()
+                    .migrate();
+            assertEquals(3, testDb.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'version'
+                      AND TABLE_NAME IN ('foods', 'orders', 'cart_items')
+                    """, Integer.class));
+            expectedCounts.forEach((table, count) -> assertEquals(count,
+                    testDb.queryForObject("SELECT COUNT(*) FROM " + table, Long.class), table));
+            expectedTotals.forEach((orderId, expected) -> assertEquals(0, expected.compareTo(
+                    testDb.queryForObject("SELECT COALESCE(SUM(unit_price * quantity), 0) FROM order_items WHERE order_id = ?",
+                            BigDecimal.class, orderId))));
+        } finally {
+            rootDb.execute("DROP DATABASE IF EXISTS `" + schema + "`");
+        }
+    }
+
+    private static List<String> parseU2RollbackStatements(Path scriptPath) throws Exception {
+        String content = Files.readString(scriptPath);
+        int sectionB = content.indexOf("-- SECTION B:");
+        assertTrue(sectionB >= 0, "Missing SECTION B marker in U2 script");
+        String body = content.substring(sectionB);
+        StringBuilder cleaned = new StringBuilder();
+        for (String line : body.lines().toList()) {
+            String trimmed = line.trim();
+            if (!trimmed.startsWith("--") && !trimmed.isEmpty()) {
+                cleaned.append(trimmed).append(' ');
+            }
+        }
+        List<String> statements = new ArrayList<>();
+        for (String part : cleaned.toString().split(";")) {
+            String sql = part.trim();
+            if (!sql.isEmpty()) {
+                statements.add(sql);
+            }
+        }
+        return statements;
     }
 
     @Test

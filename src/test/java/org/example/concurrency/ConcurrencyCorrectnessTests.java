@@ -292,10 +292,16 @@ class ConcurrencyCorrectnessTests {
         assertEquals("CONCURRENCY_CONFLICT", staleUpdate.code);
         assertEquals(38, stockOf(1L));
 
-        // 4. PUT without stockQuantity preserves stock, increments version, and returns fresh ETag
-        HttpOutcome metadataOnly = exchange("PUT", "/api/foods/1", Map.of(
+        // 4. PUT without stockQuantity still requires precondition (428) and preserves stock when precondition matches
+        HttpOutcome missingMetaPrecondition = exchange("PUT", "/api/foods/1", Map.of(
                 "categoryId", 1, "name", "Phở bò tái đặc biệt", "price", 66000, "status", "ACTIVE"),
                 adminJwt, null);
+        assertEquals(428, missingMetaPrecondition.status);
+        assertEquals("VERSION_PRECONDITION_REQUIRED", missingMetaPrecondition.code);
+
+        HttpOutcome metadataOnly = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở bò tái đặc biệt", "price", 66000, "status", "ACTIVE"),
+                adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + initialVersion + "\""));
         assertEquals(200, metadataOnly.status);
         assertEquals(38, stockOf(1L));
         assertEquals(initialVersion + 1, metadataOnly.body.get("version").asLong());
@@ -575,6 +581,151 @@ class ConcurrencyCorrectnessTests {
                     "Customer checkout must either commit (201) or report FOOD_UNAVAILABLE (409), never INSUFFICIENT_STOCK or 500: " + custCheckout);
             assertEquals(custCheckout.status == 201 ? 19 : 20, stockOf(1L));
             assertEquals("INACTIVE", db.queryForObject("SELECT status FROM foods WHERE id = 1", String.class));
+        }
+    }
+
+    @Test
+    void c12_adminReadsInactiveFoodAndReactivatesWhilePublicAndCustomerStayBlocked() throws Exception {
+        String adminJwt = tokenFor(1L, Role.ADMIN);
+        String customerJwt = tokenFor(4L, Role.CUSTOMER);
+        String employeeJwt = tokenFor(2L, Role.EMPLOYEE);
+
+        HttpOutcome deactivated = exchange("DELETE", "/api/foods/1", null, adminJwt, null);
+        assertEquals(204, deactivated.status);
+        long inactiveVersion = versionOfFood(1L);
+        assertEquals("\"" + inactiveVersion + "\"", deactivated.etag, "DELETE phải trả ETag mới");
+
+        // Public, Customer và Employee không nhìn thấy món INACTIVE
+        assertEquals(404, exchange("GET", "/api/foods/1", null, null, null).status);
+        assertEquals(404, exchange("GET", "/api/foods/1", null, customerJwt, null).status);
+        assertEquals(404, exchange("GET", "/api/foods/1", null, employeeJwt, null).status);
+
+        HttpOutcome publicList = exchange("GET", "/api/foods", null, null, null);
+        assertEquals(200, publicList.status);
+        for (JsonNode item : publicList.body) {
+            assertNotEquals(1L, item.get("id").asLong());
+        }
+        HttpOutcome publicSearch = exchange("GET", "/api/foods/search?q=Ph%E1%BB%9F", null, null, null);
+        assertEquals(200, publicSearch.status);
+        for (JsonNode item : publicSearch.body) {
+            assertNotEquals(1L, item.get("id").asLong());
+        }
+
+        // Admin đọc được món INACTIVE cùng version và ETag chính xác
+        HttpOutcome adminRead = exchange("GET", "/api/foods/1", null, adminJwt, null);
+        assertEquals(200, adminRead.status, "Admin phải đọc được món INACTIVE");
+        assertEquals("INACTIVE", adminRead.body.get("status").asText());
+        assertEquals(inactiveVersion, adminRead.body.get("version").asLong());
+        assertEquals("\"" + inactiveVersion + "\"", adminRead.etag);
+
+        // Stale version khi mở bán lại bị từ chối 409
+        HttpOutcome staleReactivate = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở bò tái", "price", 65000,
+                "stockQuantity", 50, "status", "ACTIVE"),
+                adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"0\""));
+        assertEquals(409, staleReactivate.status);
+        assertEquals("CONCURRENCY_CONFLICT", staleReactivate.code);
+        assertEquals("INACTIVE", db.queryForObject("SELECT status FROM foods WHERE id = 1", String.class));
+
+        // Admin nhập kho và kích hoạt bán lại bằng ETag mới nhất
+        HttpOutcome reactivated = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở bò tái", "price", 65000,
+                "stockQuantity", 50, "status", "ACTIVE"),
+                adminJwt, Map.of(HttpHeaders.IF_MATCH, adminRead.etag));
+        assertEquals(200, reactivated.status);
+        assertEquals("ACTIVE", reactivated.body.get("status").asText());
+        assertEquals(50, reactivated.body.get("stockQuantity").asInt());
+        assertEquals(inactiveVersion + 1, reactivated.body.get("version").asLong());
+        assertEquals("\"" + (inactiveVersion + 1) + "\"", reactivated.etag);
+
+        // Sau khi kích hoạt lại, public đọc được và customer checkout bình thường
+        assertEquals(200, exchange("GET", "/api/foods/1", null, null, null).status);
+        HttpOutcome checkout = postOrder(customerJwt);
+        assertEquals(201, checkout.status);
+    }
+
+    @Test
+    void c13_staleMetadataUpdatesAndDeleteVsPutNeverOverwriteNewerState() throws Exception {
+        String adminJwt = tokenFor(1L, Role.ADMIN);
+
+        // 1. Admin A mở form ở version v0; Admin B cập nhật giá (metadata-only) -> v0 + 1; Admin A gửi form cũ phải bị 409/428
+        HttpOutcome initial = exchange("GET", "/api/foods/1", null, adminJwt, null);
+        long v0 = initial.body.get("version").asLong();
+
+        HttpOutcome metadataNoVersion = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở bò tái cũ", "price", 65000, "status", "ACTIVE"),
+                adminJwt, null);
+        assertEquals(428, metadataNoVersion.status, "PUT metadata thiếu version phải bị từ chối 428");
+        assertEquals("VERSION_PRECONDITION_REQUIRED", metadataNoVersion.code);
+
+        HttpOutcome adminBUpdate = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở bò tái B", "price", 72000, "status", "ACTIVE"),
+                adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + v0 + "\""));
+        assertEquals(200, adminBUpdate.status);
+        long v1 = adminBUpdate.body.get("version").asLong();
+        assertEquals(v0 + 1, v1);
+
+        HttpOutcome staleAdminAPut = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở bò tái A", "price", 60000, "status", "ACTIVE"),
+                adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + v0 + "\""));
+        assertEquals(409, staleAdminAPut.status);
+        assertEquals("CONCURRENCY_CONFLICT", staleAdminAPut.code);
+        assertEquals("Phở bò tái B", db.queryForObject("SELECT name FROM foods WHERE id = 1", String.class));
+
+        // 2. Hai Admin cùng cập nhật metadata đồng thời với cùng ETag -> 1 thành công, 1 409
+        List<HttpOutcome> metadataRace = runConcurrently(List.of(
+                () -> exchange("PUT", "/api/foods/1", Map.of(
+                        "categoryId", 1, "name", "Phở Admin 1", "price", 73000, "status", "ACTIVE"),
+                        adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + v1 + "\"")),
+                () -> exchange("PUT", "/api/foods/1", Map.of(
+                        "categoryId", 1, "name", "Phở Admin 2", "price", 74000, "status", "ACTIVE"),
+                        adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + v1 + "\""))));
+        assertEquals(1, metadataRace.stream().filter(o -> o.status == 200).count(), "Metadata race: " + metadataRace);
+        assertEquals(1, metadataRace.stream().filter(o -> o.status == 409 && "CONCURRENCY_CONFLICT".equals(o.code)).count(),
+                "Metadata race: " + metadataRace);
+
+        // 3. Đồng thời metadata PUT và stock PUT -> 1 thành công, 1 409
+        long v2 = versionOfFood(1L);
+        List<HttpOutcome> metaVsStockRace = runConcurrently(List.of(
+                () -> exchange("PUT", "/api/foods/1", Map.of(
+                        "categoryId", 1, "name", "Phở đổi tên", "price", 75000),
+                        adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + v2 + "\"")),
+                () -> exchange("PUT", "/api/foods/1", Map.of(
+                        "categoryId", 1, "name", "Phở đổi kho", "price", 76000, "stockQuantity", 90),
+                        adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + v2 + "\""))));
+        assertEquals(1, metaVsStockRace.stream().filter(o -> o.status == 200).count(), "Meta vs stock: " + metaVsStockRace);
+        assertEquals(1, metaVsStockRace.stream().filter(o -> o.status == 409 && "CONCURRENCY_CONFLICT".equals(o.code)).count(),
+                "Meta vs stock: " + metaVsStockRace);
+
+        // 4. DELETE trước khi stale PUT tới -> PUT cũ không thể phục sinh món đã DELETE
+        long beforeDeleteVersion = versionOfFood(1L);
+        HttpOutcome deleted = exchange("DELETE", "/api/foods/1", null, adminJwt,
+                Map.of(HttpHeaders.IF_MATCH, "\"" + beforeDeleteVersion + "\""));
+        assertEquals(204, deleted.status);
+        HttpOutcome resurrectAttempt = exchange("PUT", "/api/foods/1", Map.of(
+                "categoryId", 1, "name", "Phở phục sinh", "price", 65000, "status", "ACTIVE"),
+                adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + beforeDeleteVersion + "\""));
+        assertEquals(409, resurrectAttempt.status);
+        assertEquals("INACTIVE", db.queryForObject("SELECT status FROM foods WHERE id = 1", String.class));
+
+        // 5. DELETE đồng thời với PUT dùng chung version
+        for (int trial = 0; trial < 4; trial++) {
+            final int raceTrial = trial;
+            db.update("UPDATE foods SET status = 'ACTIVE', stock_quantity = 40 WHERE id = 1");
+            long sharedVer = versionOfFood(1L);
+            List<HttpOutcome> deleteVsPut = runConcurrently(List.of(
+                    () -> exchange("DELETE", "/api/foods/1", null, adminJwt,
+                            Map.of(HttpHeaders.IF_MATCH, "\"" + sharedVer + "\"")),
+                    () -> exchange("PUT", "/api/foods/1", Map.of(
+                            "categoryId", 1, "name", "Phở race " + raceTrial, "price", 68000, "status", "ACTIVE"),
+                            adminJwt, Map.of(HttpHeaders.IF_MATCH, "\"" + sharedVer + "\""))));
+            HttpOutcome delOut = deleteVsPut.get(0);
+            HttpOutcome putOut = deleteVsPut.get(1);
+            assertTrue((delOut.status == 204 && putOut.status == 409)
+                    || (putOut.status == 200 && delOut.status == 409),
+                    "DELETE vs PUT with shared If-Match must allow exactly one winner: " + deleteVsPut);
+            assertEquals(delOut.status == 204 ? "INACTIVE" : "ACTIVE",
+                    db.queryForObject("SELECT status FROM foods WHERE id = 1", String.class));
         }
     }
 

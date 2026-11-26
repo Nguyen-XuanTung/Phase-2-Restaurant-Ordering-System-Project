@@ -17,7 +17,7 @@ Giai đoạn 2 của dự án ByteMe tập trung xử lý các lỗ hổng toàn
 | **G1 (Schema & Flyway)** | Bổ sung `flyway-core`/`flyway-mysql`, `Phase1BaselineValidator`, `ddl-auto: validate`, `V1` baseline, `V2` cột `version`, `CHECK`, composite index và `U2` rollback thủ công | `Phase1BaselineValidator`, [`V1`](../../src/main/resources/db/migration/V1__init_baseline_schema.sql), [`V2`](../../src/main/resources/db/migration/V2__phase2_concurrency_and_constraints.sql), [`U2`](migrations/U2__phase2_rollback_manual.sql) | Hoàn thành |
 | **G2 (Concurrency P0)** | Khóa neo `users`, Atomic SQL tồn kho, `foodId ASC`, Conditional Order Transition (`OrderDto.withTransition`), `ETag`/`If-Match`/`428`/`409`, `GlobalErrors` | `FoodRepositoryImpl`, `OrderRepositoryImpl`, `PersistenceContextSync`, `UserRepository`, `CartService`, `OrderService`, `FoodService`, `FoodController`, `GlobalErrors` | Hoàn thành |
 | **G3 (Read Path & Observability)** | Two-Stage Fetching (`OrderRepository.findPage`), kiểm chứng `EXPLAIN` MySQL 8.4, `CorrelationIdFilter` | `OrderRepository`, `CorrelationIdFilter`, `DatabaseMigrationAndQueryTests` | Hoàn thành |
-| **G4 (Verification & Bench)** | 111/111 Maven tests (`C01`–`C11`, 6/6 Migration/Query), 203/203 black-box API (`test-endpoints.py`), 7/7 `test_reset_database.py`, B0–B7 Local & Kaggle Cloud + N+1/B6 audit | `ConcurrencyCorrectnessTests`, [`benchmarks-local/all_results.json`](benchmarks-local/all_results.json), [`kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) | Hoàn thành (Local & Kaggle DONE) |
+| **G4 (Verification & Bench)** | 123/123 Maven tests (`C01`–`C13`, 7/7 Migration/Query/Rollback), xác minh rollback `U2` trên MySQL 8.4; các số liệu Local & Kaggle `B0`–`B7` thuộc artifact mốc `155f971` | `ConcurrencyCorrectnessTests`, `DatabaseMigrationAndQueryTests`, [`benchmarks-local/all_results.json`](benchmarks-local/all_results.json), [`kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) | Hoàn thành (benchmark thuộc artifact `155f971`) |
 
 ---
 
@@ -55,9 +55,9 @@ Tệp `src/main/resources/db/schema.sql` của Pha 1 được **giữ nguyên** 
      - `idx_orders_status_type_created` trên `orders (status, order_type, created_at DESC, id DESC)`
      - *Lưu ý:* Không tạo chỉ mục dư cho `order_items(order_id)` vì ràng buộc duy nhất `uq_order_items_order_food (order_id, food_id)` đã phục vụ sẵn tra cứu tiền tố `order_id`.
 3. **Xử lý rủi ro MySQL DDL Implicit Commit (`docs/phase2/migrations/U2__phase2_rollback_manual.sql`):**
-   Khác với một số hệ quản trị hỗ trợ transactional DDL, MySQL 8.4 thực hiện implicit commit trước và sau mỗi câu lệnh `ALTER TABLE` / `CREATE INDEX` / `DROP INDEX`. Do đó `U2` không đặt trong thư mục quét của Flyway mà được cung cấp như kịch bản vận hành gồm:
-   - **Mục A (Preflight Checks):** kiểm tra 3 điều kiện dữ liệu (`invalid_foods_count`, `invalid_cart_items_count`, `invalid_order_items_count` đều phải bằng `0`) và kiểm tra hiện trạng cột/constraint/index trước khi nâng cấp.
-   - **Mục B (Manual Rollback DDL):** hạ các index, constraint và cột `version` theo thứ tự đảo ngược sau khi sao lưu `mysqldump`, kèm xử lý `flyway_schema_history` nếu cần.
+   Khác với một số hệ quản trị hỗ trợ transactional DDL, MySQL 8.4 thực hiện implicit commit trước và sau mỗi câu lệnh `ALTER TABLE` / `CREATE INDEX` / `DROP INDEX`. Ngoài ra, khi `V2` tạo `idx_orders_user_status_created (user_id, status, created_at DESC, id DESC)`, MySQL 8.4 InnoDB tự động xóa chỉ mục ẩn `fk_orders_user` của khóa ngoại trên `orders(user_id)` và dùng chỉ mục kết hợp mới làm chỉ mục hỗ trợ khóa ngoại. Vì vậy `U2` tạo lại `CREATE INDEX fk_orders_user ON orders (user_id);` trước khi xóa `idx_orders_user_status_created` để tránh `ERROR 1553` mà không phải xóa ràng buộc khóa ngoại `fk_orders_user`. Kịch bản vận hành gồm:
+   - **Mục A (Preflight Checks):** kiểm tra 3 điều kiện dữ liệu (`invalid_foods_count`, `invalid_cart_items_count`, `invalid_order_items_count` đều phải bằng `0`) và kiểm tra hiện trạng cột/constraint/index (bao gồm `fk_orders_user`) trước khi nâng cấp hoặc rollback.
+   - **Mục B (Manual Rollback DDL):** khôi phục chỉ mục `fk_orders_user`, hạ các index, constraint và cột `version` theo thứ tự đảo ngược sau khi sao lưu `mysqldump`, kèm xử lý `flyway_schema_history` nếu cần. Kịch bản này đã được kiểm chứng trên MySQL 8.4 cô lập (rollback, kiểm tra ràng buộc FK `1452`, bảo toàn dữ liệu và migrate lại `V2`).
 
 ---
 
@@ -114,38 +114,42 @@ Trong Pha 1, `FoodService.reserveStock()` đọc `Food` qua `findById`, kiểm t
 
 ---
 
-## 4. Hợp đồng `ETag` / `If-Match` cho quản trị món ăn (`ADR-002` / `OD-02`)
+## 4. Hợp đồng `ETag` / `If-Match` cho quản trị thực đơn (`ADR-002` / `OD-02`)
 
-Để ngăn cả hai dạng lỗi ghi đè tồn kho khi Admin cập nhật món (`PUT /api/foods/{id}`): (i) giao dịch DB chồng chéo với checkout/cancel và (ii) dữ liệu form cũ trên trình duyệt của Admin sau khi khách đã đặt đơn (`C05`), Pha 2 triển khai chính sách 2 chế độ:
+Để ngăn cả hai dạng lỗi ghi đè dữ liệu món ăn và tồn kho khi Admin cập nhật món (`PUT /api/foods/{id}`): giao dịch DB chồng chéo và dữ liệu form cũ trên trình duyệt (`C05`, `C12`, `C13`), hệ thống triển khai hợp đồng phiên bản thống nhất:
 
-1. **Phản hồi phiên bản, khóa dòng & Header `ETag`:**
+1. **Đọc món `INACTIVE` cho `ADMIN`, khóa dòng và header `ETag`:**
    - `FoodDto` mở rộng thêm trường `Long version` (giữ constructor 8 tham số để tương thích ngược các test cũ).
-   - `FoodController.withEtag(...)` đính kèm header `ETag: "<version>"` cho `GET /api/foods/{id}`, `POST /api/foods` (`201 Created`) và `PUT /api/foods/{id}` (`200 OK`).
-   - Trong `FoodService`, `createFood` xả qua `foodRepository.saveChanges(food)`; cả `updateFood` và `deleteFood` đều khóa dòng đích qua `findByIdForUpdate` và gọi `saveChanges(food)` (`saveAndFlush`) trước khi trả kết quả, giúp mọi thay đổi trong `PUT /api/foods/{id}` phản ánh ngay `version` mới tăng và header `ETag` mới cho các thao tác `PUT` nối tiếp (khi thực sự có thay đổi trường dữ liệu trên DB), đồng thời tránh xung đột `@Version` giả giữa các admin cùng thao tác.
+   - `FoodController.getFoodById` phân biệt theo quyền từ JWT: người dùng ẩn danh, `CUSTOMER` và `EMPLOYEE` chỉ đọc được món `ACTIVE` (`404 FOOD_NOT_FOUND` nếu `INACTIVE`), còn `ADMIN` mang Bearer JWT hợp lệ gọi `FoodService.getFoodByIdForAdmin(id)` để đọc cả món `INACTIVE` cùng `version` và `ETag` phục vụ nhập kho và mở bán lại.
+   - `FoodController.withEtag(...)` đính kèm header `ETag: "<version>"` cho `GET /api/foods/{id}`, `POST /api/foods` (`201 Created`) và `PUT /api/foods/{id}` (`200 OK`); `DELETE /api/foods/{id}` trả header `ETag` trên `204 No Content` và hỗ trợ `If-Match` tùy chọn.
+   - Trong `FoodService`, `createFood` xả qua `foodRepository.saveChanges(food)`; cả `updateFood` và `deleteFood` đều khóa dòng đích qua `findByIdForUpdate` và gọi `saveChanges(food)` (`saveAndFlush`) trước khi trả kết quả, giúp mọi thay đổi phản ánh ngay `version` mới và header `ETag` mới trên response.
 2. **Tiếp nhận Precondition (`FoodController` & `FoodRequest`):**
    - Hỗ trợ đồng thời HTTP header `If-Match` (chấp nhận dạng `"3"`, `W/"3"`, `3`) và trường JSON `FoodRequest.expectedVersion` (`@Min(0)`).
    - `FoodController.parseIfMatchVersion` từ chối định dạng rỗng, không phải số hoặc số âm với `400 VALIDATION_ERROR`.
-   - `FoodService.updateFood` kiểm tra nếu cả `If-Match` và `expectedVersion` đều được gửi nhưng khác giá trị nhau $\to$ `400 VALIDATION_ERROR`.
-3. **Quy tắc bắt buộc khi sửa tồn kho (`FoodService.updateFood`):**
-   - **Khi `request.stockQuantity() != null`:** Bắt buộc phải có `effectiveVersion` (`If-Match` hoặc `expectedVersion`). Nếu thiếu cả hai $\to$ `BusinessException.preconditionRequired("VERSION_PRECONDITION_REQUIRED", ...)` ánh xạ ra **HTTP `428 Precondition Required`**. Nếu có nhưng `!Objects.equals(food.getVersion(), effectiveVersion)` $\to$ **HTTP `409 CONCURRENCY_CONFLICT`**.
-   - **Khi `request.stockQuantity() == null`:** Admin chỉ sửa thông tin mô tả/tên/giá/trạng thái và giữ nguyên `stockQuantity` hiện tại. Nếu có gửi precondition mà lệch version vẫn trả `409 CONCURRENCY_CONFLICT`; nếu không gửi precondition thì vẫn cho phép cập nhật metadata, trong khi `@Version` và khóa dòng bảo vệ ở mức transaction nếu có xung đột ghi đồng thời trước khi commit.
+   - `FoodService.updateFood` kiểm tra nếu cả `If-Match` và `expectedVersion` đều được gửi nhưng khác giá trị nhau thì trả `400 VALIDATION_ERROR`.
+3. **Quy tắc precondition thống nhất cho mọi `PUT /api/foods/{id}` (`FoodService.updateFood`):**
+   - Mọi request `PUT /api/foods/{id}`, bất kể có truyền `stockQuantity` hay không, đều bắt buộc có `effectiveVersion` (`If-Match` hoặc `expectedVersion`). Nếu thiếu cả hai, hệ thống ném `BusinessException.preconditionRequired("VERSION_PRECONDITION_REQUIRED", ...)` ánh xạ ra HTTP `428 Precondition Required`. Nếu phiên bản không khớp DB (`!Objects.equals(food.getVersion(), effectiveVersion)`), hệ thống trả HTTP `409 CONCURRENCY_CONFLICT`.
+   - Quy tắc này chặn tình trạng hai `ADMIN` sửa metadata đồng thời ghi đè mất dữ liệu của nhau và chặn `PUT` cũ phục sinh món đã bị `DELETE`, trong khi vẫn giữ nguyên `stockQuantity` hoặc `status` hiện tại nếu client truyền giá trị `null`.
 
 ---
 
-## 5. Chuẩn hóa xử lý ngoại lệ đồng thời và truy vết (`GlobalErrors` & `CorrelationIdFilter`)
+## 5. Chuẩn hóa bảo mật đăng ký, xử lý ngoại lệ và truy vết (`AuthJsonAdvice`, `LoginRateLimiter`, `GlobalErrors`, `CorrelationIdFilter`)
 
-### 5.1. Ánh xạ ngoại lệ và an toàn log trong `GlobalErrors`
-[`GlobalErrors`](../../src/main/java/org/example/common/GlobalErrors.java) bổ sung xử lý cho cả ngoại lệ xảy ra khi thực thi truy vấn lẫn ngoại lệ bị Spring bọc khi commit transaction:
-- `BusinessException.Type.PRECONDITION_REQUIRED` $\to$ HTTP `428` (`VERSION_PRECONDITION_REQUIRED`).
-- `OptimisticLockingFailureException` $\to$ HTTP `409 CONCURRENCY_CONFLICT` với thông điệp nghiệp vụ trung lập (`"Dữ liệu đã được cập nhật bởi giao dịch khác, vui lòng tải lại và thử lại."`).
-- `PessimisticLockingFailureException`, `ConcurrencyFailureException` $\to$ HTTP `409 CONCURRENT_UPDATE`.
-- `DataIntegrityViolationException`: trả `409 CONFLICT` với thông điệp chung, đồng thời chỉ ghi log warning tên lớp nguyên nhân gốc (`cause`) và `sqlErrorCode` (không ghi log chuỗi thông báo SQL thô hoặc dữ liệu PII như email/SĐT).
-- `TransactionSystemException`: hàm `findConcurrencyCause(...)` duyệt chuỗi `getCause()` (dùng `IdentityHashMap` tránh vòng lặp cause) kết hợp `NestedExceptionUtils.getMostSpecificCause(root)`:
-  - Nếu gặp `OptimisticLockingFailureException` hoặc `OptimisticLockException` $\to$ HTTP `409 CONCURRENCY_CONFLICT`.
-  - Nếu gặp `ConcurrencyFailureException`, `PessimisticLockException`, `LockTimeoutException`, hoặc `SQLException` có MySQL error code `1213` (Deadlock) hay `1205` (Lock wait timeout) $\to$ HTTP `409 CONCURRENT_UPDATE`.
-  - Các `TransactionSystemException` không phải lỗi đồng thời vẫn giữ nguyên **HTTP `500 INTERNAL_ERROR`** để không che giấu lỗi hệ thống thực sự.
+### 5.1. Giới hạn tốc độ đăng ký và kích thước nội dung (`LoginIpFilter`, `LoginRateLimiter`, `AuthJsonAdvice`)
+- `LoginIpFilter` mở rộng xử lý cả `POST /api/auth/register` bên cạnh `POST /api/auth/token`, dùng `applicationPath` chuẩn hóa đường dẫn servlet (`getServletPath()` hoặc fallback `getRequestURI()`), luôn lấy `request.getRemoteAddr()` và không tin cậy `X-Forwarded-For` hay ghi log mật khẩu/token.
+- `LoginRateLimiter` tách 3 bảng đếm độc lập (`loginEmailBuckets`, `loginIpBuckets`, `registerIpBuckets`), quota đăng ký mặc định `auth.register.ip-limit = 30` request/IP/900 giây, trả `429 REGISTER_RATE_LIMITED` kèm `Retry-After` và `Cache-Control: no-store`. Khi một bảng đạt giới hạn kích thước bộ nhớ (`100,000` khóa), bộ đếm dọn mục hết hạn trước rồi mới loại mục cũ nhất trong chính bảng đó, tránh khóa nhầm toàn bộ người dùng khác hay ảnh hưởng luồng đăng nhập.
+- `AuthJsonAdvice.beforeBodyRead` kiểm tra sớm `Content-Length` và đọc theo luồng giới hạn tối đa `auth.max-body-bytes` (mặc định `16384` byte), dừng ngay khi vượt ngưỡng và ném `BusinessException.payloadTooLarge` (`413 PAYLOAD_TOO_LARGE`) trước khi kiểm tra cấu trúc JSON chặt chẽ.
 
-### 5.2. `CorrelationIdFilter` (`ADR-004` / Observability)
+### 5.2. Ánh xạ ngoại lệ và an toàn log trong `GlobalErrors` và `MySqlAccountRepository`
+[`GlobalErrors`](../../src/main/java/org/example/common/GlobalErrors.java) hợp nhất xử lý ngoại lệ persistence (`DataAccessException`, `TransactionSystemException`, `PersistenceException`, `AccountPersistenceException`) và không để [`MySqlAccountRepository`](../../src/main/java/org/example/repository/MySqlAccountRepository.java) nuốt `ConcurrencyFailureException`:
+- `BusinessException.Type.PAYLOAD_TOO_LARGE` trả HTTP `413` (`PAYLOAD_TOO_LARGE`); `BusinessException.Type.PRECONDITION_REQUIRED` trả HTTP `428` (`VERSION_PRECONDITION_REQUIRED`).
+- Lỗi độ dài hoặc tràn miền dữ liệu MySQL (`1406`, `1264`, `1690`, `1292`, `1366` hoặc SQLState nhóm `22xxx`, kể cả khi bọc trong `DataIntegrityViolationException`) trả **HTTP `400 VALIDATION_ERROR`**.
+- Lỗi ràng buộc toàn vẹn (`1062` duplicate key, `1451`/`1452` foreign key, `3819` `CHECK` constraint kể cả qua `JpaSystemException` / `GenericJDBCException` hoặc SQLState nhóm `23xxx`) trả **HTTP `409 CONFLICT`**.
+- Lỗi khóa lạc quan (`OptimisticLockingFailureException`, `OptimisticLockException`, `StaleObjectStateException`) trả **HTTP `409 CONCURRENCY_CONFLICT`**.
+- Lỗi tranh chấp khóa (`ConcurrencyFailureException`, `PessimisticLockingFailureException`, `PessimisticLockException`, `LockTimeoutException`, hoặc `SQLException` mã `1213` / `1205`) trả **HTTP `409 CONCURRENT_UPDATE`**.
+- Lỗi CSDL chưa phân loại (`1045`, lỗi kết nối, `IllegalStateException`...) vẫn giữ **HTTP `500 INTERNAL_ERROR`**, log chỉ ghi `correlationId`, URI, lớp ngoại lệ, `sqlErrorCode` và `sqlState`, tuyệt đối không trả SQL thô, mật khẩu hay token ra response.
+
+### 5.3. `CorrelationIdFilter` (`ADR-004` / Observability)
 [`CorrelationIdFilter`](../../src/main/java/org/example/platform/observability/CorrelationIdFilter.java) (`@Order(Ordered.HIGHEST_PRECEDENCE)`) thực hiện cho mọi HTTP request:
 - Đọc header `X-Correlation-Id` từ client nếu khớp mẫu an toàn `^[A-Za-z0-9._:-]{1,128}$`; nếu thiếu hoặc không hợp lệ thì sinh `UUID.randomUUID().toString()`.
 - Đưa giá trị vào `MDC.put("correlationId", correlationId)` và gán lại header `X-Correlation-Id` trên `HttpServletResponse`, dọn sạch `MDC.remove("correlationId")` trong khối `finally`.
@@ -179,15 +183,15 @@ Nếu dùng trực tiếp `LEFT JOIN FETCH o.items` chung với `Pageable`, Hibe
 
 ## 7. Đánh giá chính sách runtime (`IMP-14`) & phạm vi trì hoãn (`IMP-13`)
 
-### 7.1. Đánh giá trung thực `IMP-14` (HikariCP Max 50 / Tomcat Max 200)
-Theo [`ADR-004`](adr/ADR-004-deferred-scope-and-runtime-policy.md), nhóm kỹ thuật giữ nguyên cấu hình runtime mặc định của môi trường thực nghiệm (HikariCP `maximum-pool-size = 50`, Tomcat `threads.max = 200`, `spring.jpa.open-in-view: false` đã có từ Pha 1, BCrypt cost factor 10) để bảo đảm tính khoa học cho kiểm thử đối chứng (ablation).
+### 7.1. Đánh giá trung thực `IMP-14` (HikariCP runtime mặc định vs Kaggle)
+Theo [`ADR-004`](adr/ADR-004-deferred-scope-and-runtime-policy.md), cấu hình ứng dụng trong `application.yml` giữ nguyên mặc định của Spring Boot (HikariCP `maximum-pool-size = 10`, Tomcat `threads.max = 200`, `spring.jpa.open-in-view: false`, BCrypt cost factor 10). Riêng các đợt chạy benchmark đối chứng trên Local và Kaggle Cloud (thuộc artifact tại commit `155f971`, không chạy lại sau đợt sửa cuối) đặt biến môi trường `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`.
 
-Trong toàn bộ chuỗi benchmark local Pha 2 (`B0` đến `B7` với mức tải lên tới **300 VUs** ở `B1`, **200 VUs** ở `B2`/`B7`, và **500 VUs** ở `B0`) lẫn đợt chạy đối chứng trên **Kaggle Cloud 4 vCPU `AMD EPYC 7B12`** (`24,921` requests ở `B0` 500 VUs, `112,667` requests ở `B1` 300 VUs), hệ thống ghi nhận:
-- **0 lỗi `ConnectionTimeoutException`** từ HikariCP.
-- **0 lỗi 5xx** hay từ chối kết nối do cạn kiệt Tomcat worker threads.
+Trong toàn bộ chuỗi benchmark ở mốc `155f971` (với mức tải lên tới 300 VUs ở `B1`, 200 VUs ở `B2`/`B7`, và 500 VUs ở `B0`), hệ thống ghi nhận:
+- 0 lỗi `ConnectionTimeoutException` từ HikariCP.
+- 0 lỗi `5xx` hay từ chối kết nối do cạn kiệt Tomcat worker threads.
 - Điểm giới hạn hiệu năng duy nhất ở `B3`/`B0` nằm tại chi phí CPU thuần của BCrypt cost=10 (~`64 ms` Local / ~`147 ms` Kaggle 4 vCPU), không phải nghẽn connection pool.
 
-Vì không xuất hiện bằng chứng nghẽn pool hay thread thrashing, việc điều chỉnh tham số Tomcat/HikariCP ở `IMP-14` là **không cần thiết** và được giữ nguyên theo đúng tiêu chí bằng chứng của `ADR-004`.
+Vì không xuất hiện bằng chứng nghẽn pool hay thread thrashing, việc điều chỉnh tham số Tomcat hoặc HikariCP ở `IMP-14` là không cần thiết và được giữ nguyên theo `ADR-004`.
 
-### 7.2. Trạng thái `IMP-13` (`Idempotency-Key` — `DEFERRED`)
-Hạng mục `Idempotency-Key` cho `POST /api/orders` (`OD-06`) tiếp tục giữ trạng thái **trì hoãn (`DEFERRED`)** ngoài phạm vi Pha 2. Cần nhấn mạnh sự khác biệt kỹ thuật: cơ chế `OD-03` (Lock Anchor `users`) xử lý double checkout *đồng thời* (`C02`: 1 đơn `201`, các request còn lại `400 EMPTY_CART`), và `400 EMPTY_CART` khi retry sau timeout (`C09`) giúp tránh tạo đơn thứ hai khi giỏ vẫn rỗng; tuy nhiên đây **không phải** cơ chế idempotent replay thực sự vì client không nhận lại `OrderDto` của đơn đã tạo và vẫn có thể tạo đơn mới nếu kịp thêm món vào giỏ trước khi retry. Giới hạn này đã được ghi minh bạch trong [`openapi.yaml`](../../src/main/resources/static/openapi.yaml).
+### 7.2. Trạng thái `IMP-13` (`Idempotency-Key` ở trạng thái `DEFERRED`) và giới hạn còn lại
+Hạng mục `Idempotency-Key` cho `POST /api/orders` (`OD-06`) tiếp tục giữ trạng thái trì hoãn (`DEFERRED`) ngoài phạm vi Pha 2. Cơ chế `OD-03` (Lock Anchor `users`) xử lý double checkout đồng thời (`C02`: 1 đơn `201`, các request còn lại `400 EMPTY_CART`), và `400 EMPTY_CART` khi retry sau timeout (`C09`) tránh tạo đơn thứ hai khi giỏ rỗng; tuy nhiên đây không phải cơ chế idempotent replay thực sự vì client không nhận lại `OrderDto` của đơn đã tạo và có thể tạo đơn mới nếu thêm lại món trước khi retry. Giới hạn rate limiter chỉ lưu trong bộ nhớ trên một node và chưa hỗ trợ proxy `X-Forwarded-For`.

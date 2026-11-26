@@ -2,6 +2,7 @@ package org.example.repository;
 
 import java.sql.SQLException;
 import java.util.Optional;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.dto.*;
@@ -24,6 +25,8 @@ public class MySqlAccountRepository implements AccountRepository {
     public boolean existsByEmailOrPhone(String email, String phone) {
         try {
             return userRepository.existsByEmailOrPhone(email, phone);
+        } catch (ConcurrencyFailureException e) {
+            throw e;
         } catch (RuntimeException e) {
             throw new AccountPersistenceException(e);
         }
@@ -41,6 +44,8 @@ public class MySqlAccountRepository implements AccountRepository {
             row.setRole("CUSTOMER");
             row.setStatus("ACTIVE");
             return map(userRepository.saveAndFlush(row));
+        } catch (ConcurrencyFailureException e) {
+            throw e;
         } catch (RuntimeException e) {
             for (Throwable cause = e; cause != null; cause = cause.getCause()) {
                 if (cause instanceof SQLException sql && sql.getErrorCode() == 1062
@@ -56,6 +61,8 @@ public class MySqlAccountRepository implements AccountRepository {
     public Optional<AccountCredential> findCredentialByEmail(String email) {
         try {
             return userRepository.findByEmail(email).map(row -> new AccountCredential(map(row), row.getPasswordHash()));
+        } catch (ConcurrencyFailureException e) {
+            throw e;
         } catch (RuntimeException e) {
             throw new AccountPersistenceException(e);
         }

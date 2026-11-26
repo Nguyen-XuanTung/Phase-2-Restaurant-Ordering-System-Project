@@ -225,4 +225,43 @@ class FoodCartSecurityTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONCURRENCY_CONFLICT"));
     }
+
+    @Test void adminCanReadInactiveFoodWithEtagAndDeleteSupportsEtagAndIfMatch() throws Exception {
+        FoodDto inactiveDto = new FoodDto(2L, 1L, "Bun Bo", null, new BigDecimal("55000"), null, 0, "INACTIVE", 4L);
+        when(foods.getFoodByIdForAdmin(2L)).thenReturn(inactiveDto);
+        when(foods.getFoodById(2L)).thenThrow(BusinessException.notFound("FOOD_NOT_FOUND", "Không tìm thấy món ăn."));
+
+        http.perform(get("/api/foods/2").header("Authorization", "Bearer ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"4\""))
+                .andExpect(jsonPath("$.status").value("INACTIVE"))
+                .andExpect(jsonPath("$.version").value(4));
+
+        http.perform(get("/api/foods/2")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FOOD_NOT_FOUND"));
+        http.perform(get("/api/foods/2").header("Authorization", "Bearer CUSTOMER")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FOOD_NOT_FOUND"));
+        http.perform(get("/api/foods/2").header("Authorization", "Bearer EMPLOYEE")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FOOD_NOT_FOUND"));
+        when(decoder.decode("invalid-jwt")).thenThrow(new org.springframework.security.oauth2.jwt.BadJwtException("invalid"));
+        http.perform(get("/api/foods/2").header("Authorization", "Bearer invalid-jwt")).andExpect(status().isUnauthorized());
+
+        when(foods.deleteFood(2L, 4L)).thenReturn(new FoodDto(2L, 1L, "Bun Bo", null, new BigDecimal("55000"), null, 0, "INACTIVE", 5L));
+        http.perform(delete("/api/foods/2").header("Authorization", "Bearer ADMIN")
+                        .header("If-Match", "\"4\""))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("ETag", "\"5\""));
+        verify(foods).deleteFood(2L, 4L);
+
+        http.perform(delete("/api/foods/2").header("Authorization", "Bearer ADMIN")
+                        .header("If-Match", "bad-etag"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        when(foods.deleteFood(2L, 3L)).thenThrow(BusinessException.conflict("CONCURRENCY_CONFLICT", "Stale"));
+        http.perform(delete("/api/foods/2").header("Authorization", "Bearer ADMIN")
+                        .header("If-Match", "\"3\""))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENCY_CONFLICT"));
+    }
 }

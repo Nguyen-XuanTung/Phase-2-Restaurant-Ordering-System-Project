@@ -45,7 +45,7 @@ class FoodServiceTest {
         when(foods.saveChanges(any())).thenAnswer(call -> call.getArgument(0));
         when(categories.existsById(1L)).thenReturn(true);
 
-        var result = service.updateFood(7L, request("Phở bò"));
+        var result = service.updateFood(7L, request("Phở bò"), 0L);
 
         assertEquals(25, result.stockQuantity());
         assertEquals("INACTIVE", result.status());
@@ -54,24 +54,40 @@ class FoodServiceTest {
     }
 
     @Test void updateChecksFoodCategoryAndNameOfOtherFoods() {
-        assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.updateFood(7L, request("Phở")));
+        assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.updateFood(7L, request("Phở"), 0L));
         when(foods.findByIdForUpdate(7L)).thenReturn(Optional.of(food(7, 25, "ACTIVE")));
         when(foods.saveChanges(any())).thenAnswer(call -> call.getArgument(0));
-        assertError(BusinessException.Type.NOT_FOUND, "CATEGORY_NOT_FOUND", () -> service.updateFood(7L, request(2L, "Phở")));
+        assertError(BusinessException.Type.NOT_FOUND, "CATEGORY_NOT_FOUND", () -> service.updateFood(7L, request(2L, "Phở"), 0L));
         when(categories.existsById(1L)).thenReturn(true);
         when(foods.existsByNameAndIdNot("Phở Gà", 7L)).thenReturn(true);
-        assertError(BusinessException.Type.CONFLICT, "FOOD_NAME_CONFLICT", () -> service.updateFood(7L, request(" Phở Gà ")));
-        assertEquals("Phở", service.updateFood(7L, request("Phở")).name());
+        assertError(BusinessException.Type.CONFLICT, "FOOD_NAME_CONFLICT", () -> service.updateFood(7L, request(" Phở Gà "), 0L));
+        assertEquals("Phở", service.updateFood(7L, request("Phở"), 0L).name());
     }
 
     @Test void deleteOnlyStopsSelling() {
         var food = food(7, 25, "ACTIVE");
         when(foods.findByIdForUpdate(7L)).thenReturn(Optional.of(food));
         when(foods.saveChanges(any())).thenAnswer(call -> call.getArgument(0));
-        service.deleteFood(7L);
+        var deleted = service.deleteFood(7L);
         assertEquals("INACTIVE", food.getStatus());
+        assertEquals("INACTIVE", deleted.status());
+        assertEquals(0L, deleted.version());
         verify(foods, never()).delete(any());
         verify(foods).saveChanges(food);
+    }
+
+    @Test void adminReadsInactiveFoodWhilePublicRejectsItAndDeleteRespectsIfMatch() {
+        var inactive = food(8, 5, "INACTIVE");
+        inactive.setVersion(4L);
+        when(foods.findById(8L)).thenReturn(Optional.of(inactive));
+        assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.getFoodById(8L));
+        var adminDto = service.getFoodByIdForAdmin(8L);
+        assertEquals("INACTIVE", adminDto.status());
+        assertEquals(4L, adminDto.version());
+        assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.getFoodByIdForAdmin(99L));
+
+        when(foods.findByIdForUpdate(8L)).thenReturn(Optional.of(inactive));
+        assertError(BusinessException.Type.CONFLICT, "CONCURRENCY_CONFLICT", () -> service.deleteFood(8L, 3L));
     }
 
     @Test void createUsesDefaultsAndChecksNameAcrossWholeMenu() {
@@ -171,6 +187,12 @@ class FoodServiceTest {
         var withStockNoVersion = new FoodRequest(1L, "Phở", null, new BigDecimal("50000"), null, 20, "ACTIVE", null);
         assertError(BusinessException.Type.PRECONDITION_REQUIRED, "VERSION_PRECONDITION_REQUIRED",
                 () -> service.updateFood(7L, withStockNoVersion, null));
+
+        var metadataNoVersion = request("Phở");
+        assertError(BusinessException.Type.PRECONDITION_REQUIRED, "VERSION_PRECONDITION_REQUIRED",
+                () -> service.updateFood(7L, metadataNoVersion, null));
+        assertError(BusinessException.Type.PRECONDITION_REQUIRED, "VERSION_PRECONDITION_REQUIRED",
+                () -> service.updateFood(7L, metadataNoVersion));
 
         var withStaleBodyVersion = new FoodRequest(1L, "Phở", null, new BigDecimal("50000"), null, 20, "ACTIVE", 1L);
         assertError(BusinessException.Type.CONFLICT, "CONCURRENCY_CONFLICT",

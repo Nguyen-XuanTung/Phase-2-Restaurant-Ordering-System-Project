@@ -8,7 +8,7 @@
 | **Tiêu đề** | Hợp đồng Cập nhật Món ăn & Bảo vệ Tồn kho trước Ghi đè Cũ của Admin (`PUT /api/foods/{id}`) |
 | **Tác giả / Vai trò** | Principal Software Architect (Subagent A) & Independent Senior Reviewer (Subagent G) |
 | **Ngày tạo** | `2026-11-16` |
-| **Trạng thái** | `ACCEPTED` (Chốt theo thẩm quyền Cổng G0 cho `OD-02`) |
+| **Trạng thái** | `AMENDED` (Chốt `OD-02` tại G0; hiệu chỉnh thành precondition thống nhất và quyền `ADMIN` đọc món `INACTIVE` tại Mục 10) |
 | **Quyết định liên quan** | `OD-02` |
 | **Nhiệm vụ Backlog** | `IMP-06`, `IMP-08` |
 | **Thành phần chính** | `Food.java`, `FoodDto.java`, `FoodRequest.java`, `FoodService.java`, `FoodController.java`, `openapi.yaml`, `scripts/test-endpoints.py` |
@@ -149,3 +149,23 @@ Chốt phê duyệt `OD-02` theo **Phương án C**:
    - `TC-15`: Admin soft-delete (`DELETE /api/foods/{id}`) đồng thời với checkout $\to$ tuân thủ đúng thứ tự commit và tăng `version`.
 3. **End-to-End API Script:**
    - Chạy `python3 -X utf8 scripts/test-endpoints.py` trên stack Docker Compose sau khi cập nhật script và `openapi.yaml` để xác nhận toàn bộ luồng `Food` đạt `PASS`.
+
+---
+
+## 10. Hiệu chỉnh hợp đồng sau kiểm toán kỹ thuật
+
+Sau khi rà soát thực tế các kịch bản cạnh tranh trên `FoodController` và `FoodService`, hợp đồng `ADR-002` được hiệu chỉnh thống nhất theo bốn điểm sau:
+
+1. **Quyền đọc món `INACTIVE` cho `ADMIN` (`GET /api/foods/{id}`):**
+   - Trước hiệu chỉnh, `GET /api/foods/{id}` trả `404 FOOD_NOT_FOUND` đối với món `INACTIVE` cho mọi vai trò, khiến `ADMIN` không thể đọc `version` và `ETag` mới nhất để nhập kho và mở bán lại.
+   - Sau hiệu chỉnh, `FoodController.getFoodById` kiểm tra `@AuthenticationPrincipal AuthenticatedUser`. Khi `ADMIN` mang Bearer JWT hợp lệ, endpoint gọi `FoodService.getFoodByIdForAdmin(id)` và trả `200 OK` kèm `ETag` ngay cả với món `INACTIVE`. Khách ẩn danh, `CUSTOMER` và `EMPLOYEE` vẫn nhận `404 FOOD_NOT_FOUND`; `GET /api/foods` và `GET /api/foods/search` tiếp tục chỉ trả món `ACTIVE`.
+
+2. **Chính sách precondition thống nhất cho mọi `PUT /api/foods/{id}`:**
+   - Nhận định cũ ở Mục 3 và Mục 5 rằng "nếu không gửi precondition khi `stockQuantity == null` thì `@Version` và `findByIdForUpdate` vẫn bảo vệ trước ghi đè cũ" là không chính xác cho hai HTTP request nối tiếp: `findByIdForUpdate` khóa và đọc `version` mới nhất từ DB rồi mới cập nhật, nên một form mở lâu có thể ghi đè giá/tên mới hoặc phục sinh món đã bị `DELETE` nếu bỏ qua precondition.
+   - Vì vậy, `FoodService.updateFood` áp dụng bắt buộc `expectedVersion` hoặc `If-Match` cho toàn bộ `PUT /api/foods/{id}`, bất kể `stockQuantity` có được gửi hay không (`428 VERSION_PRECONDITION_REQUIRED` nếu thiếu, `409 CONCURRENCY_CONFLICT` nếu lệch). Khi `stockQuantity == null`, giá trị tồn kho hiện tại trong DB vẫn được giữ nguyên.
+
+3. **Hỗ trợ `ETag` và `If-Match` tùy chọn trên `DELETE /api/foods/{id}`:**
+   - `FoodService.deleteFood` trả về `FoodDto` sau khi chuyển `INACTIVE` và xả đồng bộ (`saveChanges`) để `FoodController.deleteFood` gắn header `ETag` trên `204 No Content`. Nếu client gửi thêm header `If-Match` khi ngừng bán món, phiên bản không khớp sẽ bị từ chối với `409 CONCURRENCY_CONFLICT`.
+
+4. **Kiểm chứng bổ sung (`ConcurrencyCorrectnessTests` `C12`–`C13`, `FoodServiceTest`, `FoodCartSecurityTest`):**
+   - Bổ sung kiểm chứng trên MySQL 8.4 cho luồng `ADMIN` đọc món `INACTIVE` và mở bán lại, từ chối cập nhật metadata thiếu hoặc sai version, hai `ADMIN` sửa metadata đồng thời, `PUT` metadata đua với `PUT` tồn kho, và `PUT` cũ không thể phục sinh món đã `DELETE`.

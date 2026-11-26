@@ -149,6 +149,7 @@ class OrderWebTest {
                 case FORBIDDEN -> 403;
                 case NOT_FOUND -> 404;
                 case CONFLICT -> 409;
+                case PAYLOAD_TOO_LARGE -> 413;
                 case PRECONDITION_REQUIRED -> 428;
             };
             http.perform(get("/api/orders/1001").header("Authorization", "Bearer customer"))

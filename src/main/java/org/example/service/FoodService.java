@@ -42,6 +42,11 @@ public class FoodService {
     }
 
     @Transactional(readOnly = true)
+    public FoodDto getFoodByIdForAdmin(Long id) {
+        return FoodDto.fromEntity(findFood(id));
+    }
+
+    @Transactional(readOnly = true)
     public List<FoodDto> searchFoods(String keyword, Long categoryId) {
         if (keyword == null || keyword.trim().isEmpty() || keyword.trim().length() > 100) {
             throw BusinessException.invalid("VALIDATION_ERROR", "Từ khóa phải có từ 1 đến 100 ký tự.");
@@ -88,11 +93,11 @@ public class FoodService {
         Long effectiveVersion = ifMatchVersion != null ? ifMatchVersion : request.expectedVersion();
 
         Food food = findFoodForUpdate(id);
-        if (request.stockQuantity() != null && effectiveVersion == null) {
+        if (effectiveVersion == null) {
             throw BusinessException.preconditionRequired("VERSION_PRECONDITION_REQUIRED",
-                    "Cần cung cấp expectedVersion hoặc header If-Match khi cập nhật tồn kho.");
+                    "Cần cung cấp expectedVersion hoặc header If-Match khi cập nhật món ăn.");
         }
-        if (effectiveVersion != null && !Objects.equals(food.getVersion(), effectiveVersion)) {
+        if (!Objects.equals(food.getVersion(), effectiveVersion)) {
             throw BusinessException.conflict("CONCURRENCY_CONFLICT",
                     "Món ăn đã được cập nhật bởi giao dịch khác, vui lòng tải lại và thử lại.");
         }
@@ -115,10 +120,19 @@ public class FoodService {
     }
 
     @Transactional
-    public void deleteFood(Long id) {
+    public FoodDto deleteFood(Long id) {
+        return deleteFood(id, null);
+    }
+
+    @Transactional
+    public FoodDto deleteFood(Long id, Long ifMatchVersion) {
         Food food = findFoodForUpdate(id);
+        if (ifMatchVersion != null && !Objects.equals(food.getVersion(), ifMatchVersion)) {
+            throw BusinessException.conflict("CONCURRENCY_CONFLICT",
+                    "Món ăn đã được cập nhật bởi giao dịch khác, vui lòng tải lại và thử lại.");
+        }
         food.setStatus("INACTIVE");
-        foodRepository.saveChanges(food);
+        return FoodDto.fromEntity(foodRepository.saveChanges(food));
     }
 
 

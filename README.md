@@ -107,16 +107,22 @@ Các thay đổi thiết kế chi tiết được ghi trong bộ ADR ([ADR-001](
    - Ánh xạ các lỗi khóa/lạc quan và `TransactionSystemException` có nguyên nhân deadlock `1213` hoặc lock-wait timeout `1205` sang HTTP `409` với thông điệp trung lập, không lộ SQL thô hay PII.
 
 2. **Hợp đồng `ETag` và `If-Match` cho cập nhật món ăn (`ADR-002`):**
-   - Bổ sung trường `version` trên `Food` / `FoodDto` và trả header `ETag` trên `GET /api/foods/{id}`, `POST /api/foods`, `PUT /api/foods/{id}`.
-   - Khi `PUT /api/foods/{id}` có truyền `stockQuantity`, client bắt buộc gửi `If-Match` hoặc `expectedVersion`; thiếu trả `428 VERSION_PRECONDITION_REQUIRED`, lệch phiên bản trả `409 CONCURRENCY_CONFLICT`. Cập nhật metadata (`stockQuantity == null`) tiếp tục tương thích ngược.
+   - Bổ sung trường `version` trên `Food` và `FoodDto`; trả header `ETag` trên `GET /api/foods/{id}`, `POST /api/foods`, `PUT /api/foods/{id}` và `DELETE /api/foods/{id}`.
+   - `GET /api/foods/{id}` cho phép `ADMIN` có Bearer JWT hợp lệ đọc cả món `INACTIVE` cùng `version` và `ETag` hiện tại để nhập kho và mở bán lại, trong khi người dùng ẩn danh, `CUSTOMER` và `EMPLOYEE` vẫn nhận `404 FOOD_NOT_FOUND`.
+   - Mọi request `PUT /api/foods/{id}` bắt buộc gửi `If-Match` hoặc `expectedVersion` (kể cả khi sửa metadata và bỏ qua `stockQuantity`); thiếu trả `428 VERSION_PRECONDITION_REQUIRED`, lệch phiên bản trả `409 CONCURRENCY_CONFLICT`. Bỏ qua `stockQuantity` vẫn giữ nguyên tồn kho hiện tại; `DELETE /api/foods/{id}` hỗ trợ `If-Match` tùy chọn.
 
-3. **Flyway migration và tối ưu truy vấn (`ADR-003`):**
-   - Kích hoạt Flyway (`baseline-on-migrate: true`, `baseline-version: 1`) kết hợp `spring.jpa.hibernate.ddl-auto: validate` và `Phase1BaselineValidator` để chặn baseline nhầm DB lạ hoặc dữ liệu không hợp lệ trước khi chạy `V1` / `V2` (`version`, 5 ràng buộc `CHECK`, 3 composite index). `seed.sql` được tách riêng khỏi thư mục migration.
+3. **Bảo mật đăng ký tài khoản và chuẩn hóa xử lý lỗi:**
+   - `LoginIpFilter` và `LoginRateLimiter` giới hạn tần suất `POST /api/auth/register` theo IP nguồn thực tế (`auth.register.ip-limit`, mặc định 30 request trong 900 giây, trả `429 REGISTER_RATE_LIMITED` kèm `Retry-After`), dùng bảng đếm tách biệt theo từng nhóm và dọn mục hết hạn trước khi thay thế mục cũ nhất để không khóa nhầm toàn bộ người dùng hay ảnh hưởng luồng đăng nhập.
+   - `AuthJsonAdvice` giới hạn kích thước nội dung request Auth/Register theo luồng đọc ở mức mặc định 16384 byte (`auth.max-body-bytes`), từ chối sớm bằng `413 PAYLOAD_TOO_LARGE` trước khi nạp toàn bộ dữ liệu lớn vào bộ nhớ, giữ nguyên kiểm tra JSON chặt chẽ.
+   - `GlobalErrors` và `MySqlAccountRepository` phân biệt lỗi dữ liệu đầu vào vượt độ dài/phạm vi (`1406`, `1264`, `1690`, SQLState `22xxx` trả `400 VALIDATION_ERROR`), lỗi ràng buộc dữ liệu (`1062`, `1451`, `1452`, `CHECK` `3819` kể cả qua `JpaSystemException` trả `409 CONFLICT`), tranh chấp khóa (`1213`, `1205` trả `409 CONCURRENT_UPDATE`), và lỗi nội bộ (`500 INTERNAL_ERROR`) mà không làm rò rỉ SQL thô hay thông tin nhạy cảm.
+
+4. **Flyway migration và tối ưu truy vấn (`ADR-003`):**
+   - Kích hoạt Flyway (`baseline-on-migrate: true`, `baseline-version: 1`) kết hợp `spring.jpa.hibernate.ddl-auto: validate` và `Phase1BaselineValidator` để chặn baseline nhầm DB lạ hoặc dữ liệu không hợp lệ trước khi chạy `V1` và `V2` (`version`, 5 ràng buộc `CHECK`, 3 composite index). `seed.sql` được tách riêng khỏi thư mục migration; kịch bản rollback thủ công `docs/phase2/migrations/U2__phase2_rollback_manual.sql` khôi phục chỉ mục `fk_orders_user` trước khi xóa `idx_orders_user_status_created` để tránh `ERROR 1553` trên MySQL 8.4 và giữ nguyên ràng buộc khóa ngoại.
    - `OrderRepository.findPage` tách 2 bước (`findPageIds` có phân trang trên khóa chính rồi `findAllWithItemsByIds` với `LEFT JOIN FETCH`), giữ cố định số câu truy vấn đọc trang đơn hàng ở mức <= 3 câu SQL và loại bỏ cảnh báo `HHH000104`.
 
-4. **Truy vết request và giới hạn phạm vi (`ADR-004`):**
+5. **Truy vết request và giới hạn phạm vi (`ADR-004`):**
    - `CorrelationIdFilter` đọc hoặc sinh `X-Correlation-Id`, ghi vào SLF4J MDC và header phản hồi.
-   - Cơ chế `Idempotency-Key` (`IMP-13`) giữ ở trạng thái `DEFERRED` (giới hạn của `400 EMPTY_CART` khi retry đã được nêu trong `openapi.yaml`); cấu hình pool mặc định HikariCP max 50 / Tomcat max 200 được giữ nguyên vì không ghi nhận cạn pool trong các kịch bản đo tải.
+   - Cơ chế `Idempotency-Key` (`IMP-13`) tiếp tục giữ ở trạng thái `DEFERRED`. Cấu hình runtime trong `application.yml` giữ nguyên mặc định của Spring Boot (HikariCP `maximum-pool-size = 10`, Tomcat max threads `200`, BCrypt cost `10`); riêng các đợt chạy benchmark đối chứng trên Kaggle tăng `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50` qua biến môi trường.
 
 ## Danh sách API
 
@@ -125,11 +131,11 @@ Các thay đổi thiết kế chi tiết được ghi trong bộ ADR ([ADR-001](
 | UC01 | POST | `/api/auth/register` | Public | Đăng ký tài khoản khách hàng |
 | UC02 | POST | `/api/auth/token` | Public | Đăng nhập lấy accessToken JWT |
 | UC03 | GET | `/api/foods?categoryId=` | Public | Xem danh sách món đang bán |
-| UC04 | GET | `/api/foods/{id}` | Public | Xem chi tiết món (kèm `version` và `ETag`) |
+| UC04 | GET | `/api/foods/{id}` | Public / ADMIN | Xem chi tiết món (`ADMIN` đọc được cả món `INACTIVE`, kèm `ETag`) |
 | UC05 | GET | `/api/foods/search?q=&categoryId=` | Public | Tìm kiếm món theo từ khóa và danh mục |
 | UC06 | POST | `/api/foods` | ADMIN | Tạo món ăn mới (trả `ETag`) |
-| UC07 | PUT | `/api/foods/{id}` | ADMIN | Cập nhật món (`If-Match` / `expectedVersion` khi sửa tồn kho) |
-| UC08 | DELETE | `/api/foods/{id}` | ADMIN | Ngừng kinh doanh món (soft delete) |
+| UC07 | PUT | `/api/foods/{id}` | ADMIN | Cập nhật món (bắt buộc `If-Match` hoặc `expectedVersion`) |
+| UC08 | DELETE | `/api/foods/{id}` | ADMIN | Ngừng kinh doanh món (soft delete, trả `ETag`, hỗ trợ `If-Match`) |
 | UC09 | GET | `/api/cart` | CUSTOMER | Xem giỏ hàng hiện tại |
 | UC10 | POST | `/api/cart/items` | CUSTOMER | Thêm món vào giỏ hàng |
 | UC11 | PUT | `/api/cart/items/{cartItemId}` | CUSTOMER | Cập nhật số lượng món trong giỏ |
@@ -155,7 +161,7 @@ Chạy các bài unit test, WebMvc test và ArchUnit không cần Docker:
 .\mvnw.cmd test "-Dtest=!*IntegrationTest,!DatabaseDesignTests,!DatabaseMigrationAndQueryTests,!ConcurrencyCorrectnessTests"
 ```
 
-Chạy toàn bộ 111 bài test trên 14 lớp kiểm thử (yêu cầu Docker cho Testcontainers MySQL 8.4):
+Chạy toàn bộ 123 bài test trên 14 lớp kiểm thử (yêu cầu Docker cho Testcontainers MySQL 8.4):
 
 ```sh
 # Linux / macOS:
@@ -172,13 +178,13 @@ python -X utf8 scripts/test-endpoints.py
 python -X utf8 scripts/test_reset_database.py
 ```
 
-Tóm tắt kết quả xác minh đã chạy trên code hiện tại:
-- **Maven Test Suite (`.\mvnw.cmd -B test`):** 111/111 đạt (0 fail, 0 error, 0 skip), gồm kiểm thử kiến trúc `ArchitectureTest` (5/5), kiểm thử đồng thời `ConcurrencyCorrectnessTests` C01–C11 trên MySQL 8.4 (11/11), `DatabaseMigrationAndQueryTests` (6/6), `OrderIntegrationTest` (14/14), `DatabaseDesignTests` (10/10), `AuthIntegrationTest` (8/8) và các unit/WebMvc test.
-- **Docker Compose End-to-End (scripts/test-endpoints.py):** 203/203 đạt (`cleanupVerified=True`, `fatal=None`). Kiểm tra `docker compose restart backend` sau đó xác nhận ứng dụng phục hồi HTTP `200` với 17 món `ACTIVE`.
-- **Database Reset Harness (`scripts/test_reset_database.py`):** 7/7 đạt.
-- **Đo tải đối chứng Pha 1 vs Pha 2:**
+Tóm tắt kết quả xác minh:
+- **Maven Test Suite (`.\mvnw.cmd -B test`):** 123/123 đạt (0 fail, 0 error, 0 skip), gồm kiểm thử kiến trúc `ArchitectureTest` (5/5), kiểm thử đồng thời `ConcurrencyCorrectnessTests` C01–C13 trên MySQL 8.4 (13/13), `DatabaseMigrationAndQueryTests` (7/7, gồm rollback `U2` và re-migrate `V2`), `OrderIntegrationTest` (14/14), `DatabaseDesignTests` (10/10), `AuthIntegrationTest` (10/10) và các unit/WebMvc test.
+- **Docker Compose End-to-End (`scripts/test-endpoints.py`):** 211/211 đạt trên stack cô lập cổng `18081` / `13306` (`cleanup=True`, `fatal=None`), đã xác minh đầy đủ `ADMIN` đọc/mở bán lại món `INACTIVE`, `DELETE` trả `ETag`, `PUT` metadata yêu cầu precondition và toàn bộ luồng Auth/Food/Cart/Order.
+- **Database Reset Harness (`scripts/test_reset_database.py`):** 7/7 đạt ở mốc kiểm tra baseline.
+- **Đo tải đối chứng Pha 1 vs Pha 2 (thuộc artifact trước đợt sửa cuối tại commit `155f971`, không chạy lại Kaggle sau đợt sửa có mục tiêu):**
   - Bộ số liệu cục bộ (Windows + MySQL 8.4 container): chi tiết tại [docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md](docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md) và [docs/phase2/benchmarks-local/all_results.json](docs/phase2/benchmarks-local/all_results.json).
-  - Bộ số liệu Kaggle Cloud CPU (4 vCPU AMD EPYC 7B12, Ubuntu 24.04.5, MySQL 8.0.46): chi tiết tại [kaggle/results/phase2-final-kaggle/README.md](kaggle/results/phase2-final-kaggle/README.md). Trên Kaggle, `B5` cải thiện hiệu quả truy vấn (`7.0` xuống `3.0` SELECT/request, RPS tăng từ `626.73` lên `657.11`, `P95` giảm từ `67.65ms` xuống `54.58ms`), `B6` cải thiện tính đúng đắn (`0` HTTP `5xx` so với `7` ở pha 1, bảo toàn 100% tồn kho 5 món thử nghiệm), và `B4` không phát sinh lỗi `Duplicate entry` (0 lỗi so với 3 ở pha 1) nhưng suy giảm hiệu năng do tranh chấp khóa dòng `users` khi 100 VU ghi đồng thời trên 3 tài khoản (RPS giảm từ `625.71` xuống `274.23`, `P95` lên `397.10ms`, vượt ngưỡng `300ms`). Trạng thái `COMPLETE` của notebook Kaggle xác nhận toàn bộ phép đo đã hoàn tất, không đồng nghĩa mọi ngưỡng k6 đều đạt (`B0`, `B1`, `B4` vượt ngưỡng độ trễ trên phần cứng 4 vCPU).
+  - Bộ số liệu Kaggle Cloud CPU (4 vCPU AMD EPYC 7B12, Ubuntu 24.04.5, MySQL 8.0.46): chi tiết tại [kaggle/results/phase2-final-kaggle/README.md](kaggle/results/phase2-final-kaggle/README.md). Trên Kaggle, `B5` cải thiện hiệu quả truy vấn (`7.0` xuống `3.0` SELECT/request, RPS tăng từ `626.73` lên `657.11`, `P95` giảm từ `67.65ms` xuống `54.58ms`), `B6` cải thiện tính đúng đắn (`0` HTTP `5xx` so với `7` lỗi `5xx` ở pha 1 xuất phát từ xung đột khóa lạc quan Hibernate chưa được ánh xạ trước pha 2, bảo toàn 100% tồn kho 5 món thử nghiệm), và `B4` không phát sinh lỗi `Duplicate entry` (0 lỗi so với 3 ở pha 1) nhưng suy giảm hiệu năng do tranh chấp khóa dòng `users` khi 100 VU ghi đồng thời trên 3 tài khoản (RPS giảm từ `625.71` xuống `274.23`, `P95` lên `397.10ms`, vượt ngưỡng `300ms`). Trạng thái `COMPLETE` của notebook Kaggle xác nhận toàn bộ phép đo ở thời điểm `155f971` đã hoàn tất, không đồng nghĩa mọi ngưỡng k6 đều đạt.
 
 ## Cấu trúc thư mục
 
