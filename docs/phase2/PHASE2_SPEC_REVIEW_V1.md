@@ -1,9 +1,9 @@
-# BYTEME — ĐẶC TẢ YÊU CẦU VÀ THIẾT KẾ PHA 2
+# BYTEME: ĐẶC TẢ YÊU CẦU VÀ THIẾT KẾ PHA 2
 
-**Bản dự thảo phối hợp để thẩm định với Antigravity — phiên bản 1.0 (12/11/2026)**
+**Bản dự thảo phối hợp để thẩm định giữa các tài liệu đặc tả, phiên bản 1.0 (12/11/2026)**
 - **Phạm vi:** Phân tích Pha 1 → yêu cầu Pha 2 → kiến trúc mục tiêu → backlog → tiêu chí nghiệm thu. **Không phải mã triển khai.**
 - **Repository:** [Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project)
-- **Nhánh tài liệu:** `TungBeng` — commit tham chiếu `6816a7870ad6a713724a4df02a9cf85ff349019e`
+- **Nhánh tài liệu:** `TungBeng`, commit tham chiếu `6816a7870ad6a713724a4df02a9cf85ff349019e`
 - **Baseline sản phẩm Pha 1:** `510f6415b6af535ceec77213f0b0c7d5082123f7`
 - **Trạng thái phê duyệt:** `DRAFT_FOR_REVIEW`, **chưa phê duyệt triển khai**.
 **Nguyên tắc:** Mọi thay đổi có liên quan đến hợp đồng API, quy tắc nghiệp vụ và cơ sở dữ liệu phải được xác nhận trước khi viết code. Benchmark Kaggle chính thức diễn ra **sau** khi code Pha 2 hoàn chỉnh; nếu so sánh Pha 1/Pha 2, phải chạy trên cùng điều kiện.
@@ -39,12 +39,12 @@ ByteMe là backend phục vụ đăng ký/đăng nhập, quản lý món ăn, gi
 
 ### 1.2. Mục tiêu bắt buộc
 
-- `OBJ-01 — Correctness`: Mọi đơn hàng đã commit phải có snapshot đúng; không nhận bán vượt số tồn khả dụng; mọi lần hoàn kho hợp lệ xảy ra đúng một lần; không có silent lost update trong thao tác cart có hợp đồng cộng dồn.
-- `OBJ-02 — Controlled contention`: Các xung đột, lock timeouts, deadlocks có kết quả xác định, transaction rollback, mã lỗi phù hợp; không bảo đảm zero deadlock trong mọi interleaving.
-- `OBJ-03 — Contract compatibility`: Giữ 18 API và RBAC cốt lõi, snapshot tiền tệ `BigDecimal`, mô hình DINE_IN/DELIVERY, phân trang và OpenAPI; thay đổi request/response cần quyết định riêng.
-- `OBJ-04 — Quality`: Kiểm thử ở tầng service, HTTP và MySQL InnoDB; bảo vệ regression gốc 90 tests được báo cáo PASS, đồng thời bổ sung tests để phát hiện lỗi concurrency thực sự.
-- `OBJ-05 — Evidence-based optimization`: Tối ưu ORM/index/config chỉ khi có quan sát SQL/query plan, data scale và bằng chứng; không áp RPS cứng từ môi trường local cho Kaggle.
-- `OBJ-06 — Handoff`: Người khác có thể thực hiện theo thứ tự, biết chính xác file chịu tác động, quyết định, phụ thuộc, lỗi chấp nhận được và cách chứng minh hoàn thành.
+- `OBJ-01: Correctness`: Mọi đơn hàng đã commit phải có snapshot đúng; không nhận bán vượt số tồn khả dụng; mọi lần hoàn kho hợp lệ xảy ra đúng một lần; không có silent lost update trong thao tác cart có hợp đồng cộng dồn.
+- `OBJ-02: Controlled contention`: Các xung đột, lock timeouts, deadlocks có kết quả xác định, transaction rollback, mã lỗi phù hợp; không bảo đảm zero deadlock trong mọi interleaving.
+- `OBJ-03: Contract compatibility`: Giữ 18 API và RBAC cốt lõi, snapshot tiền tệ `BigDecimal`, mô hình DINE_IN/DELIVERY, phân trang và OpenAPI; thay đổi request/response cần quyết định riêng.
+- `OBJ-04: Quality`: Kiểm thử ở tầng service, HTTP và MySQL InnoDB; bảo vệ regression gốc 90 tests được báo cáo PASS, đồng thời bổ sung tests để phát hiện lỗi concurrency thực sự.
+- `OBJ-05: Evidence-based optimization`: Tối ưu ORM/index/config chỉ khi có quan sát SQL/query plan, data scale và bằng chứng; không áp RPS cứng từ môi trường local cho Kaggle.
+- `OBJ-06: Handoff`: Người khác có thể thực hiện theo thứ tự, biết chính xác file chịu tác động, quyết định, phụ thuộc, lỗi chấp nhận được và cách chứng minh hoàn thành.
 
 ### 1.3. Không nằm trong phạm vi cốt lõi
 
@@ -54,10 +54,10 @@ Microservices, Kafka/RabbitMQ, Redis, full CQRS/Event Sourcing, frontend, paymen
 
 | Gate | Điều kiện qua | Ai phê duyệt | Điều chưa được làm |
 |---|---|---|---|
-| G0 — Chốt tài liệu | Các `OPEN` trong §12 được giải đáp, phân loại bằng chứng đúng, phạm vi/backlog chốt | Chủ dự án + người code | Chưa đổi mã nghiệp vụ |
-| G1 — Thiết kế | Giao thức đồng thời xuyên suốt inventory/admin/cart/order được review; API/migration plan nhất quán | Người code + reviewer | Chưa chạy sửa đại trà |
-| G2 — Code hoàn chỉnh | Tests theo requirement + toàn bộ regression PASS; migration chạy trên DB test | QA + người code | Chưa công bố performance gains |
-| G3 — Benchmark cuối | Pha 1/Pha 2 chạy cùng môi trường Kaggle, dataset/workload/config được khóa; có kết quả đo | Người phụ trách benchmark | Không so local và Kaggle như cùng một phép thử |
+| G0: Chốt tài liệu | Các `OPEN` trong §12 được giải đáp, phân loại bằng chứng đúng, phạm vi/backlog chốt | Chủ dự án + người code | Chưa đổi mã nghiệp vụ |
+| G1: Thiết kế | Giao thức đồng thời xuyên suốt inventory/admin/cart/order được review; API/migration plan nhất quán | Người code + reviewer | Chưa chạy sửa đại trà |
+| G2: Code hoàn chỉnh | Tests theo requirement + toàn bộ regression PASS; migration chạy trên DB test | QA + người code | Chưa công bố performance gains |
+| G3: Benchmark cuối | Pha 1/Pha 2 chạy cùng môi trường Kaggle, dataset/workload/config được khóa; có kết quả đo | Người phụ trách benchmark | Không so local và Kaggle như cùng một phép thử |
 
 ---
 
@@ -97,7 +97,7 @@ Microservices, Kafka/RabbitMQ, Redis, full CQRS/Event Sourcing, frontend, paymen
 | 17 | `PUT /api/orders/{orderId}/status` | EMPLOYEE | Tiến triển/hủy | State machine theo loại order |
 | 18 | `GET /api/orders` | CUSTOMER/EMPLOYEE | Danh sách phân trang | Customer của mình, employee hàng đợi; giữ filter/page/sort |
 
-**Điểm sửa so với tài liệu cũ:** `CartService.getCart()` trả về DTO giỏ rỗng nếu không có, **không** tạo row mới. Giá trị enum trạng thái hiện hành là `PENDING`, `CONFIRMED`, `PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED` — không phải `PREPARING`/`DELIVERING`.
+**Điểm sửa so với tài liệu cũ:** `CartService.getCart()` trả về DTO giỏ rỗng nếu không có, **không** tạo row mới. Giá trị enum trạng thái hiện hành là `PENDING`, `CONFIRMED`, `PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED`, không phải `PREPARING`/`DELIVERING`.
 
 ### 2.3. Mô hình nghiệp vụ đang hoạt động
 
@@ -146,7 +146,7 @@ flowchart LR
 | F-18 | Tính tái lập benchmark local ≠ Kaggle CPU | P2-03 local `REP`, Kaggle mới `NOT_RUN` | P1 cuối dự án | Kaggle sau code, rerun cả P1/P2 trên cùng điều kiện |
 | F-19 | Password/keys trong công cụ benchmark phải cô lập | Báo cáo đã tạo local `tools/keys/` | P0 governance | Không commit secrets; test credentials/disposable only |
 
-### 3.1. Chỉnh lại kết luận C01–C10, tránh dùng sai bằng chứng
+### 3.1. Chỉnh lại kết luận C01 đến C10, tránh dùng sai bằng chứng
 
 | Probe | Có thể kết luận từ báo cáo hiện có | Không được tự suy ra |
 |---|---|---|
@@ -161,9 +161,9 @@ flowchart LR
 | C09 | Retry sau commit nhận EMPTY_CART, không duplicate trong thử nghiệm đó | Hệ thống đã có idempotency semantics |
 | C10 | 5 lần tăng qty commit thành công (nếu log thực sự xác nhận), final 2 thay vì 6 | Tỷ lệ lỗi B4 2.75% tương đương tỷ lệ lost update |
 
-### 3.2. Hiệu năng — cách sử dụng kết quả P2-03
+### 3.2. Hiệu năng: cách sử dụng kết quả P2-03
 
-B0–B7 là **kết quả đo local được báo cáo**, dùng tạo giả thuyết và test plan. Chưa dùng RPS, HTTP P50 của auth, global `Questions`, hoặc bảng mixed workload để áp chỉ tiêu Kaggle hay khẳng định nguyên nhân tuyệt đối. Không trộn request throughput với successful checkout throughput. Không coi 0% HTTP errors là dữ liệu nghiệp vụ đúng 100%.
+B0 đến B7 là **kết quả đo local được báo cáo**, dùng tạo giả thuyết và test plan. Chưa dùng RPS, HTTP P50 của auth, global `Questions`, hoặc bảng mixed workload để áp chỉ tiêu Kaggle hay khẳng định nguyên nhân tuyệt đối. Không trộn request throughput với successful checkout throughput. Không coi 0% HTTP errors là dữ liệu nghiệp vụ đúng 100%.
 
 ---
 
@@ -261,7 +261,7 @@ Không xây `Shared concurrency protocol` thành một tầng runtime hoặc ser
 
 ### 5.3. Các phương án consistency cần so sánh
 
-**Kho hàng — ba lựa chọn**
+**Kho hàng: ba lựa chọn**
 
 - **A. Atomic conditional SQL**: `affectedRows = 1` mới coi như đã đặt trước stock; phải cập nhật `version` nếu dùng optimistic locking cho Admin; đảm bảo snapshot giá/status nhất quán qua cùng transaction, tránh managed `Food` stale. Ưu: ngắn, tránh check-then-act. Nhược: bulk SQL/JPA context, điều phối nhiều rows, FK/flush order.
 - **B. Pessimistic row lock**: lấy `FOR UPDATE` các `Food` theo thứ tự cố định rồi check/modify trong transaction. Ưu: dễ bảo đảm snapshot name/price/stock cùng lúc. Nhược: lock giữ lâu, deadlock vẫn có thể có; cần đọc query plan và các đường ghi khác.
@@ -269,12 +269,12 @@ Không xây `Shared concurrency protocol` thành một tầng runtime hoặc ser
 
 **Khuyến nghị có điều kiện:** thiết kế **một cơ chế nhất quán cho Food**; có thể dùng atomic decrement/increment cùng `version = version+1`, và các đường sửa Admin mang precondition/version. Trước khi khóa phương án, dựng proof-of-concept test-only trên MySQL và xác nhận case mix stock/cancel/admin/soft-delete; đây là yêu cầu cho lúc triển khai, chưa code ở bản tài liệu này.
 
-**Cart — hai lựa chọn**
+**Cart: hai lựa chọn**
 
 - **A. Serialize theo parent cart / user** (recommended candidate): tạo/định danh cart an toàn, khóa parent trong mọi thao tác cart và checkout, xử lý insert row unique. Ưu: bảo vệ cả thay đổi tập items; nhược: mức tranh chấp per user, chú ý null cart.
 - **B. Atomic item quantity + CAS/unique**: phù hợp POST tăng số lượng; **không tự giải quyết** xung đột giữa checkout, clearCart, PUT set và DELETE. Có thể kết hợp A.
 
-**Order transition — hai lựa chọn**
+**Order transition: hai lựa chọn**
 
 - **A. Pessimistic `Order` lock + in-transaction state check**: dễ thực thi chính sách transition, giữ nguyên lịch sử; nhược contention và lock ordering.
 - **B. Conditional SQL status/version update**: `affectedRows = 1` như bằng chứng giao dịch được phép release. Phải bảo đảm `Order` managed entity không flush đè, và `confirmed*`/`cancelled*` cập nhật chính xác; không giới hạn `WHERE status = PENDING` cho tất cả employee cancellations.
@@ -296,7 +296,7 @@ Không xây `Shared concurrency protocol` thành một tầng runtime hoặc ser
 
 Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không bắt buộc áp nguyên xi phương án hiện thực. Các phương án gắn `OPEN` phải được G0/G1 phê duyệt trước implementation.
 
-### FR-01 — Đặt trước tồn kho đúng khi có đồng thời (MUST, P0)
+### FR-01: Đặt trước tồn kho đúng khi có đồng thời (MUST, P0)
 
 - **Hiện trạng:** `FoodService.reserveStock` tải Food, kiểm tra `stockQuantity < quantity`, sửa biến trong entity; `OrderService.create` duyệt `Map` cart, gọi reserve, tạo OrderItem rồi lưu order và clear cart. Không có compare-and-set hay row lock rõ ràng trong source.
 - **Đầu vào:** Cart snapshot từ DB, mỗi item có `foodId`, `quantity > 0`, món ACTIVE; `CreateOrderRequest` qua validation hiện có.
@@ -315,7 +315,7 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-STOCK-01..05: (1) 2×6/stock10, accepted quantity ≤10; (2) 50 requests tranh 10 units, committed quantity ≤10; (3) multi-item failure rollback cả giỏ/order/stock; (4) admin vs checkout không silent overwrite; (5) cancelled order restore đúng qty một lần. Ghi đầy đủ DB final state, success/conflict, không chỉ HTTP 2xx.
 
-### FR-02 — Điều phối đồng thời giỏ hàng và checkout (MUST, P0)
+### FR-02: Điều phối đồng thời giỏ hàng và checkout (MUST, P0)
 
 - **Hiện trạng:** `CartService.addToCart` `findByUserId` hoặc create cart; tìm existing item trong collection, cộng quantity trong JVM, `saveAndFlush`; PUT set và DELETE remove; checkout lấy `LinkedHashMap` snapshot rồi `clearCart`.
 **Hành vi yêu cầu:**
@@ -333,7 +333,7 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-CART-01: qty1+5 increments đã commit ⇒ qty6, hoặc đúng số increments accepted nếu conflict; AC-CART-02: two simultaneous checkout same generation ⇒ ≤1 order; AC-CART-03: add vs checkout không silent loss; AC-CART-04: first-create race không 500; AC-CART-05: role/ownership giữ nguyên.
 
-### FR-03 — Vòng đời đơn hàng và hoàn kho một lần (MUST, P0)
+### FR-03: Vòng đời đơn hàng và hoàn kho một lần (MUST, P0)
 
 - **Hiện trạng:** `cancel` customer chỉ PENDING; `updateStatus` employee dựa `canMove`, cho phép CANCELLED từ PENDING/CONFIRMED/PROCESSING. `moveTo` hoàn kho khi next=CANCELLED, rồi set status tại commit.
 **Hành vi yêu cầu:**
@@ -349,7 +349,7 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-ORDER-01: hai cancel cùng order ⇒ đúng một release; AC-ORDER-02: transition matrix tất cả trạng thái/loại order; AC-ORDER-03: timestamp/actor; AC-ORDER-04: cancellation failure rollback; AC-ORDER-05: Customer/Employee role boundaries; AC-ORDER-06: safe duplicate responses.
 
-### FR-04 — Quy tắc Admin sửa kho và thông tin món (MUST, P0; contract OPEN)
+### FR-04: Quy tắc Admin sửa kho và thông tin món (MUST, P0; contract OPEN)
 
 **Hiện trạng:** `FoodService.updateFood` set giá/tên/category/status và **stockQuantity tuyệt đối** khi có field, không có precondition version từ client. Việc thêm `@Version` vào Food chỉ giúp conflict nếu hai transaction trùng thời gian xử lý ở DB, **không phát hiện chắc chắn stale form được mở từ lâu rồi mới submit**.
 
@@ -363,13 +363,13 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-ADMIN-01: test checkout/admin interleavings; AC-ADMIN-02: stale version bị phát hiện nếu chọn A; AC-ADMIN-03: price/name snapshot order không đổi sau Admin update; AC-ADMIN-04: status inactive tương tác checkout đúng.
 
-### FR-05 — Phản hồi lỗi và retry có kiểm soát (MUST, P0)
+### FR-05: Phản hồi lỗi và retry có kiểm soát (MUST, P0)
 
 **Hiện trạng:** `GlobalErrors` đã có `BusinessException` 400/403/404/409; `DataIntegrityViolationException` 409; `PessimisticLockingFailureException` 409 `CONCURRENT_UPDATE`; `Exception` fallback 500. Do đó **không phải hệ thống hoàn toàn thiếu HTTP 409**.
 
 **Yêu cầu:**
 
-- Chỉ thêm mapping cần thiết cho optimistic failure, lock timeout, `CannotAcquireLockException` hoặc DB exceptions thực sự có thể xuất hiện qua Spring translation — **kiểm tra inheritance để không tạo handler chồng chéo**.
+- Chỉ thêm mapping cần thiết cho optimistic failure, lock timeout, `CannotAcquireLockException` hoặc DB exceptions thực sự có thể xuất hiện qua Spring translation, **kiểm tra inheritance để không tạo handler chồng chéo**.
 - Trả mã business rõ: `INSUFFICIENT_STOCK`, `INVALID_ORDER_TRANSITION`, `CART_CONFLICT` hoặc `CONCURRENT_UPDATE`/`CONCURRENCY_CONFLICT` theo chính sách đã chốt; giữ ApiError shape/status/path và không log dữ liệu nhạy cảm.
 - Không mặc định tất cả deadlocks đều retry được vô điều kiện: chỉ retry transaction mới, giới hạn số lần, jitter/backoff nếu cần và phải xét thao tác an toàn/idempotent. Thất bại sau retry → response có tính dự báo; hệ thống không được commit nửa vời.
 - Không biến lỗi lập trình, validation hoặc DB migration thành 409 để che giấu.
@@ -377,7 +377,7 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-ERROR-01: unit/web tests từng exception family; AC-ERROR-02: không lộ stacktrace/secrets; AC-ERROR-03: idempotent/retry-safe tests; AC-ERROR-04: deadline và retry exhaustion; AC-ERROR-05: no partial DB state.
 
-### FR-06 — Database constraints và migration có phiên bản (MUST, P0/P1)
+### FR-06: Database constraints và migration có phiên bản (MUST, P0/P1)
 
 - **Hiện trạng:** schema `CREATE TABLE IF NOT EXISTS`, chưa có automated upgrade existing schema. Các bảng Food/Cart/Order có một số lỗ hổng CHECK.
 **Yêu cầu:**
@@ -392,7 +392,7 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-DB-01: deploy upgrade P1→P2 thành công giữ dữ liệu/PK/FK; AC-DB-02: fresh install P2; AC-DB-03: invalid constraints fail đúng; AC-DB-04: version consistency tests; AC-DB-05: rollback/recovery instructions; AC-DB-06: schema checksum/manifest updated.
 
-### FR-07 — Đọc danh sách đơn không N+1 (SHOULD, P1)
+### FR-07: Đọc danh sách đơn không N+1 (SHOULD, P1)
 
 **Hiện trạng:** `OrderService.list` gọi `findPage` và map `OrderDto::fromEntity`, trong đó duyệt `order.getItems()`. Lazy load có nguy cơ 1 query/order; count nằm riêng. `OrderRepository` phân trang theo `createdAt DESC, id DESC`, role CUSTOMER giới hạn `userId`, employee queue theo trạng thái mặc định.
 
@@ -406,20 +406,20 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-READ-01: output identical; AC-READ-02: page semantics/rbac identical; AC-READ-03: SQL statement growth bounded by chosen strategy, không N+1; AC-READ-04: P95/allocations không bị suy giảm ngoài ngưỡng đã duyệt trong identical test env.
 
-### FR-08 — Tìm kiếm/catalog và index theo dữ liệu (SHOULD, P1 có điều kiện)
+### FR-08: Tìm kiếm/catalog và index theo dữ liệu (SHOULD, P1 có điều kiện)
 
 - **Hiện trạng:** `lower(name) LIKE '%keyword%' OR lower(description) LIKE ...`, có escape `!` cho `%`/`_`, lọc ACTIVE/category. Seed chỉ có 18 foods.
 **Yêu cầu:** giữ đúng semantics tìm kiếm tiếng Việt, ký tự đặc biệt, escape, category, thứ tự và status. Đánh giá D0 (seed) và dataset scale dùng cho khảo sát; `EXPLAIN ANALYZE` trước/sau; không tự tuyên bố composite index giải quyết substring search khi wildcard dẫn đầu. Nếu FULLTEXT thay thế, cần chốt behavior Unicode, tokenizer, stopwords, partial-word matching; chỉ thay khi được duyệt contract.
 
 **Acceptance:** AC-SEARCH-01: corpus equivalence; AC-SEARCH-02: explain/index evidence; AC-SEARCH-03: benchmark controlled; AC-SEARCH-04: no query regression trên D0 và D-large.
 
-### FR-09 — Bảo mật, Auth và quan sát hoạt động (SHOULD, P1)
+### FR-09: Bảo mật, Auth và quan sát hoạt động (SHOULD, P1)
 
 **Yêu cầu:** tiếp tục RBAC/JWT/BCrypt; giữ rate-limiter trong mức an toàn, không disable bằng benchmark script mà coi đó là cấu hình production; không để key, tokens, password, private host paths xuất hiện Git, logs và notebooks. Ghi structured logs cho conflict/deadlock gồm request correlation ID, safe orderId/foodId (nếu chính sách cho phép), exception type và retry count; không ghi payload cá nhân hoặc token. Expose health/metrics ở phạm vi được bảo vệ. Bộ đo tối thiểu: error distribution theo endpoint, DB connection wait, transaction conflict, query count, GC/JFR chỉ ở diagnostic run.
 
 **Acceptance:** AC-SEC-01: auth/ownership tests; AC-SEC-02: secret scan; AC-OBS-01: mỗi conflict có event không lộ secret; AC-OBS-02: metrics không làm lộ data; AC-OBS-03: có cách phân biệt business rejection và system failure.
 
-### FR-10 — Test/CI/reproducibility (MUST, P0)
+### FR-10: Test/CI/reproducibility (MUST, P0)
 
 - **Hiện trạng:** Suite regression 90 tests được báo PASS; `Phase1ConcurrencyProbe.java` là forensic tool tách khỏi Maven default, kết quả có thể log violation mà test vẫn thành công.
 **Yêu cầu:**
@@ -432,11 +432,11 @@ Mỗi yêu cầu dưới đây là **đặc tả hành vi cần đạt**, không
 
 **Acceptance:** AC-QA-01: 90 legacy PASS; AC-QA-02: P2 concurrency assertions pass; AC-QA-03: migration tests; AC-QA-04: repeatability; AC-QA-05: regression failures không bị suppress; AC-QA-06: test artifacts có versions/config.
 
-### FR-11 — Tính năng idempotency ở checkout (COULD, P2; OPEN)
+### FR-11: Tính năng idempotency ở checkout (COULD, P2; OPEN)
 
 **Không bắt buộc để chốt P2 core.** Nếu duyệt: định nghĩa scope `(customerId, idempotencyKey)`; request payload hash; TTL; lưu outcome **trong cùng transaction** với order; concurrent same key trả cùng kết quả hoặc trạng thái pending rõ ràng; same key/different payload trả conflict; bảo vệ không leak đơn của user khác; retry sau mất response trả `201` + cùng `orderId` nếu committed. Cần thỏa thuận khi key expired, network failed before commit và repeated request sau cart refill. Nếu không làm: OpenAPI ghi rõ hiện trạng retry có thể nhận `EMPTY_CART`, không được gọi là idempotency bảo đảm.
 
-### FR-12 — Tối ưu runtime / cache / mở rộng (COULD, P2)
+### FR-12: Tối ưu runtime / cache / mở rộng (COULD, P2)
 
 Chỉ đưa vào backlog thực thi khi post-implementation profiling hoặc yêu cầu vận hành chứng minh. Không cài Caffeine/Redis/thread pool/auth split mặc định; không lấy Tomcat 200/Hikari 50 làm lỗi thực tế nếu chưa có pool wait metrics. Kế hoạch khảo sát phải định nghĩa workload và budget, giữ BCrypt cost và security protections.
 
@@ -531,7 +531,7 @@ Chỉ đưa vào backlog thực thi khi post-implementation profiling hoặc yê
 ### 9.4. Security/operations (`NFR-11..15`)
 
 - `NFR-11`: Giữ BCrypt cost và JWT RS256 trừ khi có phê duyệt bảo mật; không dùng cache bearer plaintext làm giải pháp mặc định.
-- `NFR-12`: Credentials/private PEM, Docker secrets, absolute local paths, `.agents/` và `.ai-local/` không nằm trong staged/committed repository. Secret scan phải kiểm tra theo nội dung và lịch sử nếu có rủi ro.
+- `NFR-12`: Credentials/private PEM, Docker secrets, absolute local paths và các tệp ghi chú cục bộ không nằm trong staged/committed repository. Secret scan phải kiểm tra theo nội dung và lịch sử nếu có rủi ro.
 - `NFR-13`: Structured logs/metrics có correlation ID, không chứa JWT/raw password/PII nhạy cảm.
 - `NFR-14`: Testcontainers, migrations, resets và benchmark scripts an toàn với data test; commands không destructive trên shared dev database.
 - `NFR-15`: Cập nhật OpenAPI, ADR, README hướng dẫn local Docker/Testcontainers và cách chạy test phù hợp Windows Unicode path.
@@ -570,7 +570,7 @@ Chỉ đưa vào backlog thực thi khi post-implementation profiling hoặc yê
 | TC-24 | Baseline regression | `mvn test` theo cấu hình dự án: 90 existing tests pass, không giảm assertion | Regression |
 | TC-25 | Application benchmark after implementation | Kaggle P1/P2 same workload/config; per endpoint outcomes + metrics rõ | Final benchmark |
 
-### 10.2. Giải thích lại C01–C10 forensic suite
+### 10.2. Giải thích lại C01 đến C10 forensic suite
 
 `Phase1ConcurrencyProbe.java` ở branch `TungBeng` là **baseline research**. Nó có thể in `VERIFIED_VIOLATION` và vẫn kết thúc thành công vì mục tiêu ghi nhận hành vi cũ. Vì vậy không thể đặt acceptance “probe cũ 10/10 PASS = Pha 2 hết lỗi” mà không kiểm tra nội dung assertions. Cần **giữ probe làm historic evidence**, tạo suite validation mới trong lúc code, với assertions nghiêm ngặt trên DB final state và HTTP outcomes.
 
@@ -578,7 +578,7 @@ Chỉ đưa vào backlog thực thi khi post-implementation profiling hoặc yê
 
 Một task implementation chỉ DONE khi: (a) design decision đã được duyệt; (b) code và migration được review; (c) tests mới phù hợp pass trên MySQL thật; (d) 90 regression vẫn pass; (e) không giảm role/ownership/validation; (f) tài liệu/OpenAPI/ADR đồng bộ; (g) có bằng chứng môi trường và command reproducible; (h) không commit secrets; (i) thay đổi được mô tả bằng acceptance mapping; (j) mọi failure còn lại được công khai, không giấu bằng skip/xfail tùy tiện.
 
-Một task **đặc tả** DONE khi: source trace, requirement/edge case, design alternatives, OPEN decisions, AC, owner và phụ thuộc rõ — không cần code.
+Một task **đặc tả** DONE khi: source trace, requirement/edge case, design alternatives, OPEN decisions, AC, owner và phụ thuộc rõ, không cần code.
 
 ---
 
@@ -607,7 +607,7 @@ Một task **đặc tả** DONE khi: source trace, requirement/edge case, design
 | `IMP-14` | Optional tuning/cache experiment | FR-12 | COULD | M/L | Valid profiling evidence | NFR-07..10 |
 | `IMP-15` | **Sau khi Pha 2 code hoàn chỉnh:** Kaggle CPU P1 vs P2 comparison; report correctness/performance/limits | NFR-07..10 | MUST cuối dự án | L | IMP-12; optional features complete | TC-25 |
 
-`IMP-02` nên phát triển trước hoặc song song triển khai core, vì test cần mô tả sự thật về behavior. Các task 03–07 cần tích hợp theo increment nhỏ và chạy MySQL regression sau mỗi bước, không viết cả loạt rồi mới chạy tests.
+`IMP-02` nên phát triển trước hoặc song song triển khai core, vì test cần mô tả sự thật về behavior. Các task 03 đến 07 cần tích hợp theo increment nhỏ và chạy MySQL regression sau mỗi bước, không viết cả loạt rồi mới chạy tests.
 
 ### 11.2. Dependency graph
 
@@ -641,21 +641,21 @@ flowchart TD
 
 Người code điền trước khi implementation: `Owner`, `Decision approvals`, `What changes`, `What is unchanged`, `Touched files`, `Migration plan`, `Expected exceptions`, `Happy/negative/race cases`, `Test commands`, `Before/after evidence`, `API compatibility`, `Rollback/recovery`, `PR review checklist`. Không coi story đã hoàn thành chỉ vì có code commit.
 
-**IMP-03 — Ví dụ thẻ việc ngắn**
+**IMP-03: Ví dụ thẻ việc ngắn**
 
 - **Input:** `OrderService.create`, `FoodService.reserveStock/releaseStock`, mọi writer Food khác (`updateFood`, `deleteFood`), `FoodRepository`, `Food` entity, `schema.sql`.
 - **Output:** reserve/check/status/snapshot trong transaction có thể serialize; giữ stock/order consistency. Thêm test SQL/transaction, không có overselling trong test đã chốt.
 - **Cần tránh:** bulk SQL không tăng version; JPA flush stale; nhận stock thiếu nhưng vẫn lưu order; deadlock được coi là lỗi stock; snapshot sai vì Admin đổi giá đồng thời.
 - **Gate nghiệm thu:** TC-01/02/03/14/15/17 + regression; không cam kết đạt RPS khi chưa đo Kaggle.
 
-**IMP-04 — Ví dụ thẻ việc ngắn**
+**IMP-04: Ví dụ thẻ việc ngắn**
 
 - **Input:** `CartService`, `CartRepository`, `Cart`/`CartItem`, `OrderService.create/clearCart`.
 - **Output:** cart mutation/checkout nhất quán khi đồng thời, kể cả cart chưa tồn tại; giữ semantics POST cộng/PUT set.
 - **Cần tránh:** per-item atomic increment trong khi checkout clear toàn giỏ chưa được đồng bộ; lock-order deadlock Cart→Food vs Food→Cart; silently retry PUT tạo lost-update.
 - **Gate nghiệm thu:** TC-04/10/11/12/13, ownership tests.
 
-**IMP-05 — Ví dụ thẻ việc ngắn**
+**IMP-05: Ví dụ thẻ việc ngắn**
 
 - **Input:** `OrderService.cancel`, `updateStatus`, `moveTo`, `Order`/`OrderItem`, `FoodService.releaseStock`.
 - **Output:** đúng transition table, đúng actor/time, release once.
@@ -739,7 +739,7 @@ Mỗi `OD` phải có: quyết định chọn, lý do, phương án loại, impa
 - Global `SHOW STATUS Questions` delta được gọi chính xác là SQL statements cho một request khi có nhiều connection.
 - `B6 HTTP RPS` được coi là **successful orders/s**.
 - `B7 0% HTTP failures` được coi là 0 business-invariant violations.
-- Chọn `50–100 Tomcat threads / 30–50 Hikari` trước khi đo pool waits.
+- Chọn `50 đến 100 Tomcat threads / 30 đến 50 Hikari` trước khi đo pool waits.
 
 ---
 
@@ -794,23 +794,23 @@ Mỗi `OD` phải có: quyết định chọn, lý do, phương án loại, impa
 
 ### 16.1. Nguồn mã nguồn đã đối chiếu trực tiếp (GitHub branch `TungBeng`)
 
-- [OrderService.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/service/OrderService.java) — `create`, `cancel`, `confirm`, `updateStatus`, `canMove`, `moveTo`, `list`.
-- [FoodService.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/service/FoodService.java) — `reserveStock`, `releaseStock`, `updateFood`, `searchFoods`.
-- [CartService.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/service/CartService.java) — cart CRUD, `getItemsForCheckout`, `clearCart`.
+- [OrderService.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/service/OrderService.java): `create`, `cancel`, `confirm`, `updateStatus`, `canMove`, `moveTo`, `list`.
+- [FoodService.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/service/FoodService.java): `reserveStock`, `releaseStock`, `updateFood`, `searchFoods`.
+- [CartService.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/service/CartService.java): cart CRUD, `getItemsForCheckout`, `clearCart`.
 - [OrderRepository.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/repository/OrderRepository.java), [OrderDto.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/dto/OrderDto.java), [FoodRepository.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/repository/FoodRepository.java).
 - [schema.sql](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/resources/db/schema.sql), [Order.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/entity/Order.java), [Cart.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/entity/Cart.java), [CartItem.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/entity/CartItem.java), [OrderStatus.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/entity/OrderStatus.java).
 - [GlobalErrors.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/common/GlobalErrors.java), [OrderController.java](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/src/main/java/org/example/controller/OrderController.java).
 
 ### 16.2. Tài liệu nghiên cứu hiện có tại GitHub
 
-- [00-handoff.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/00-handoff.md) — đề án nền và 18 UC, lưu ý trạng thái benchmark lịch sử khác commit.
-- [PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md) và [PHASE2_DEVELOPER_HANDOFF.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/PHASE2_DEVELOPER_HANDOFF.md) — **tài liệu cũ cần hiệu đính**, không dùng làm chân lý khi mâu thuẫn source.
-- [concurrency-baseline-report.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/concurrency-baseline-report.md) — C01–C10 được Antigravity báo cáo, một số nhãn chưa đúng với kết quả được mô tả.
-- [performance-baseline-report.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/performance-baseline-report.md) — B0–B7 đo local, chưa có matching Pha 1/Pha 2 Kaggle CPU sau triển khai.
+- [00-handoff.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/00-handoff.md): đề án nền và 18 UC, lưu ý trạng thái benchmark lịch sử khác commit.
+- [PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md) và [PHASE2_DEVELOPER_HANDOFF.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/PHASE2_DEVELOPER_HANDOFF.md): **tài liệu cũ cần hiệu đính**, không dùng làm chân lý khi mâu thuẫn source.
+- [concurrency-baseline-report.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/concurrency-baseline-report.md): C01 đến C10 được Antigravity báo cáo, một số nhãn chưa đúng với kết quả được mô tả.
+- [performance-baseline-report.md](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/TungBeng/docs/phase2/performance-baseline-report.md): B0 đến B7 đo local, chưa có matching Pha 1/Pha 2 Kaggle CPU sau triển khai.
 
 ### 16.3. Giới hạn của bản dự thảo này
 
-Bản đặc tả được biên soạn từ nội dung repository công khai truy cập qua web và báo cáo kỹ thuật bạn đã cung cấp. **Tác giả chưa truy cập môi trường Windows local, chưa chạy lại 90 tests, C01–C10, raw JSON k6 hoặc migration mới**, nên giữ nhãn `REP` đúng mức. Cấu trúc Controller/Security/OpenAPI đầy đủ cần Antigravity kiểm tra chéo lần cuối trong workspace khi tạo bản phê duyệt. Mọi phương án thiết kế (SQL, version, index, retry) ở đây là yêu cầu/hướng thiết kế để thẩm định, **không phải thay đổi code đã thực hiện**.
+Bản đặc tả được biên soạn từ nội dung repository công khai truy cập qua web và báo cáo kỹ thuật bạn đã cung cấp. **Tác giả chưa truy cập môi trường Windows local, chưa chạy lại 90 tests, C01 đến C10, raw JSON k6 hoặc migration mới**, nên giữ nhãn `REP` đúng mức. Cấu trúc Controller/Security/OpenAPI đầy đủ cần Antigravity kiểm tra chéo lần cuối trong workspace khi tạo bản phê duyệt. Mọi phương án thiết kế (SQL, version, index, retry) ở đây là yêu cầu/hướng thiết kế để thẩm định, **không phải thay đổi code đã thực hiện**.
 
 ---
 

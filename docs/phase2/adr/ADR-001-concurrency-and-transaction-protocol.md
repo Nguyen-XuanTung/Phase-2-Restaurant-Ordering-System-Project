@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Mã ADR** | `ADR-001` |
 | **Tiêu đề** | Giao thức Đồng thời, Khóa Dữ liệu và Ranh giới Giao dịch cho Tồn kho (`Food`), Giỏ hàng (`Cart`) và Đơn hàng (`Order`) |
-| **Tác giả / Vai trò** | Principal Software Architect (Subagent A) & Independent Senior Reviewer (Subagent G) |
+| **Tác giả / Vai trò** | Principal Software Architect & Independent Senior Reviewer |
 | **Ngày tạo** | `2026-11-16` |
 | **Trạng thái** | `ACCEPTED` (Chốt theo thẩm quyền Cổng G0 cho `OD-01`, `OD-03`, `OD-04`) |
 | **Quyết định liên quan** | `OD-01`, `OD-03`, `OD-04` |
@@ -21,7 +21,7 @@ Kiểm toán mã nguồn Pha 1 (baseline commit `510f6415b6af535ceec77213f0b0c7d
 
 1. **Bán vượt tồn kho & Mất cập nhật tồn kho (`OD-01`, `F-01`, `F-02`):**
    - `FoodService.reserveStock()` (`src/main/java/org/example/service/FoodService.java#L117-L125`) đọc `Food` qua `findById`, kiểm tra `food.getStockQuantity() < quantity` trong JVM memory rồi trừ và để Hibernate flush khi commit. Thực thể `Food` (`src/main/java/org/example/entity/Food.java`) không có `@Version`.
-   - Trong `OrderService.create()` (`src/main/java/org/example/service/OrderService.java#L55-L67`), vòng lặp `cart.forEach(...)` trừ kho theo thứ tự phần tử trong giỏ (không sắp xếp theo `foodId ASC`), tạo `OrderItem`, gọi `orders.save(order)`, rồi gọi `cartService.clearCart(customerId)` (trong đó `CartRepository.saveChanges(cart)` gọi `saveAndFlush(cart)`). Khi chèn `order_items`, InnoDB đặt Foreign Key **Shared Lock (S-Lock)** trên dòng cha `foods`, sau đó khi flush `UPDATE foods` lại yêu cầu **Exclusive Lock (X-Lock)** — tạo chu trình nâng cấp khóa dẫn đến **MySQL Deadlock Error 1213** (tái hiện trong `C01 Part B` và 5/5 lần đảo thứ tự món trong `C07`; kịch bản tải `B6` ghi nhận tỷ lệ lỗi 47.55%).
+   - Trong `OrderService.create()` (`src/main/java/org/example/service/OrderService.java#L55-L67`), vòng lặp `cart.forEach(...)` trừ kho theo thứ tự phần tử trong giỏ (không sắp xếp theo `foodId ASC`), tạo `OrderItem`, gọi `orders.save(order)`, rồi gọi `cartService.clearCart(customerId)` (trong đó `CartRepository.saveChanges(cart)` gọi `saveAndFlush(cart)`). Khi chèn `order_items`, InnoDB đặt Foreign Key **Shared Lock (S-Lock)** trên dòng cha `foods`, sau đó khi flush `UPDATE foods` lại yêu cầu **Exclusive Lock (X-Lock)**, tạo chu trình nâng cấp khóa dẫn đến **MySQL Deadlock Error 1213** (tái hiện trong `C01 Part B` và 5/5 lần đảo thứ tự món trong `C07`; kịch bản tải `B6` ghi nhận tỷ lệ lỗi 47.55%).
 
 2. **Tranh chấp giỏ hàng, Double Checkout & First-Cart Creation Race (`OD-03`, `F-03`, `F-06`):**
    - `CartService.addToCart()`, `updateCartItem()`, `removeCartItem()`, `clearCart()` (`src/main/java/org/example/service/CartService.java#L36-L107`) đọc-sửa-ghi `CartItem` trong bộ nhớ không có khóa hàng tuần tự. Thử nghiệm `C10` (5 luồng `+1` từ `quantity=1`) kết thúc với `quantity=2` (mất 4 cập nhật).
@@ -41,27 +41,27 @@ Kiểm toán mã nguồn Pha 1 (baseline commit `510f6415b6af535ceec77213f0b0c7d
 ## 3. Options Considered (Các phương án xem xét)
 
 ### 3.1. Cho trừ/hoàn kho `Food` (`OD-01`)
-- **Phương án 1A — Pessimistic Lock (`SELECT ... FOR UPDATE`) trên `foods` + trừ trong Java:**
+- **Phương án 1A: Pessimistic Lock (`SELECT ... FOR UPDATE`) trên `foods` + trừ trong Java:**
   Khóa dòng `foods` trước khi kiểm tra `stockQuantity >= qty` trong Java rồi `save`.
-- **Phương án 1B — Atomic Conditional SQL Update + tăng `version` đồng bộ + đồng bộ Persistence Context đơn thực thể (Được chọn):**
+- **Phương án 1B: Atomic Conditional SQL Update + tăng `version` đồng bộ + đồng bộ Persistence Context đơn thực thể (Được chọn):**
   Thực thi trực tiếp câu lệnh `UPDATE foods SET stock_quantity = stock_quantity - :qty, version = version + 1, updated_at = UTC_TIMESTAMP(6) WHERE id = :id AND stock_quantity >= :qty AND status = 'ACTIVE'` (và `stock_quantity + :qty` khi hoàn kho), kiểm tra `affectedRows`, kết hợp DTO projection hoặc làm mới có chọn lọc đơn thực thể trong `FoodRepository`.
-- **Phương án 1C — Optimistic Locking thuần túy (`@Version` + retry loop ở Service):**
+- **Phương án 1C: Optimistic Locking thuần túy (`@Version` + retry loop ở Service):**
   Đọc `Food`, trừ trong Java, bắt `OptimisticLockingFailureException` và retry nhiều vòng.
 
 ### 3.2. Cho đồng bộ hóa Giỏ hàng & Checkout (`OD-03`)
-- **Phương án 2A — Khóa trên bảng `carts` + bắt `DataIntegrityViolationException` retry cho First-Cart:**
+- **Phương án 2A: Khóa trên bảng `carts` + bắt `DataIntegrityViolationException` retry cho First-Cart:**
   Dùng `SELECT ... FOR UPDATE` trên `carts`; nếu chưa có dòng `carts` thì thử insert và retry trong transaction mới khi đụng `uq_carts_user`.
-- **Phương án 2B — Lock Anchor trên bảng `users` (`SELECT ... FOR UPDATE`) làm SQL đầu tiên của transaction (Được chọn):**
+- **Phương án 2B: Lock Anchor trên bảng `users` (`SELECT ... FOR UPDATE`) làm SQL đầu tiên của transaction (Được chọn):**
   Thực hiện `findByIdForUpdate(userId)` trên `users` làm câu lệnh SQL đầu tiên trong mọi thao tác ghi giỏ hàng và đầu `OrderService.create()`.
-- **Phương án 2C — Optimistic `@Version` trên `Cart`/`CartItem` và trả 409 khi đụng:**
+- **Phương án 2C: Optimistic `@Version` trên `Cart`/`CartItem` và trả 409 khi đụng:**
   Không khóa tuần tự, để hai tab thêm món cùng lúc tự động fail một request với HTTP 409.
 
 ### 3.3. Cho chuyển trạng thái đơn hàng & hoàn kho (`OD-04`)
-- **Phương án 3A — Pessimistic Lock (`SELECT ... FOR UPDATE`) trên `orders` trước khi kiểm tra `canMove()`:**
+- **Phương án 3A: Pessimistic Lock (`SELECT ... FOR UPDATE`) trên `orders` trước khi kiểm tra `canMove()`:**
   Khóa dòng `orders` trước khi đọc trạng thái và chuyển trạng thái.
-- **Phương án 3B — Conditional State Transition Update trên `orders` gắn quyền `releaseStock` vào `affectedRows == 1` (Được chọn):**
+- **Phương án 3B: Conditional State Transition Update trên `orders` gắn quyền `releaseStock` vào `affectedRows == 1` (Được chọn):**
   Kiểm tra tồn tại/quyền sở hữu/hợp lệ chuyển đổi, sau đó thực hiện `UPDATE orders ... WHERE id = :orderId AND status IN (:allowedStatuses) AND version = :expectedVersion`, chỉ gọi `releaseStock` khi `affectedRows == 1`.
-- **Phương án 3C — Chỉ dựa vào `@Version` flush cuối transaction:**
+- **Phương án 3C: Chỉ dựa vào `@Version` flush cuối transaction:**
   Không dùng conditional `WHERE status IN (...)` trong SQL, chỉ gán `order.setStatus(CANCELLED)` và chờ commit.
 
 ---
@@ -117,8 +117,8 @@ Chốt phê duyệt đồng thời `OD-01`, `OD-03`, `OD-04` như sau:
    - Trong `OrderService.create()`, danh sách `(foodId, quantity)` từ giỏ hàng được giữ nguyên thứ tự chèn của giỏ hàng để dựng `OrderDto.items` / `order.getItems()` theo đúng hành vi Pha 1, **nhưng** thao tác gọi `foodService.reserveStock(foodId, quantity)` phải lặp theo thứ tự **`foodId ASC`**.
    - Trong `OrderService.cancel()` / `updateStatus(... CANCELLED)`, thao tác gọi `foodService.releaseStock(item.getFoodId(), item.getQuantity())` phải sắp xếp theo **`foodId ASC`**.
    - **Ghi nhận chủ đích cập nhật Unit Test (`OrderServiceTest`):**
-     - `OrderServiceTest#checkoutUsesServerPricesInCartOrderAndClearsCartLast` (dòng 71, verify sequence ở dòng 96–101) hiện mock giỏ `{5L: 1, 1L: 2}` và kỳ vọng `reserveStock(5, 1)` trước `reserveStock(1, 2)`. Trong `IMP-03`, kỳ vọng thứ tự gọi `reserveStock` sẽ được cập nhật có chủ đích thành `reserveStock(1, 2)` trước `reserveStock(5, 1)`, trong khi assertion dòng 92 (`List.of(5L, 1L)` cho `result.items()`) được **bảo toàn nguyên vẹn**.
-     - `OrderServiceTest#customerCanOnlyCancelPendingAndStockIsRestoredOnceInItemOrder` (dòng 239, verify sequence ở dòng 250–253) hiện thêm item `7L`, `1L`, `3L` và kỳ vọng `releaseStock` theo thứ tự `7 -> 1 -> 3`. Trong `IMP-05`, kỳ vọng thứ tự gọi `releaseStock` sẽ được cập nhật có chủ đích thành **`1 -> 3 -> 7` (`foodId ASC`)**.
+     - `OrderServiceTest#checkoutUsesServerPricesInCartOrderAndClearsCartLast` (dòng 71, verify sequence ở dòng 96 đến 101) hiện mock giỏ `{5L: 1, 1L: 2}` và kỳ vọng `reserveStock(5, 1)` trước `reserveStock(1, 2)`. Trong `IMP-03`, kỳ vọng thứ tự gọi `reserveStock` sẽ được cập nhật có chủ đích thành `reserveStock(1, 2)` trước `reserveStock(5, 1)`, trong khi assertion dòng 92 (`List.of(5L, 1L)` cho `result.items()`) được **bảo toàn nguyên vẹn**.
+     - `OrderServiceTest#customerCanOnlyCancelPendingAndStockIsRestoredOnceInItemOrder` (dòng 239, verify sequence ở dòng 250 đến 253) hiện thêm item `7L`, `1L`, `3L` và kỳ vọng `releaseStock` theo thứ tự `7 -> 1 -> 3`. Trong `IMP-05`, kỳ vọng thứ tự gọi `releaseStock` sẽ được cập nhật có chủ đích thành **`1 -> 3 -> 7` (`foodId ASC`)**.
 
 ### 5.2. `OD-03`: Lock Anchor trên `users` & Thứ tự Khóa Toàn Cục (Global Lock DAG)
 1. **Lock Anchor tại `UserRepository`:**
@@ -147,7 +147,7 @@ Chốt phê duyệt đồng thời `OD-01`, `OD-03`, `OD-04` như sau:
    - Hệ thống **không** tuyên bố "zero deadlock" dưới mọi tình huống tải hỗn hợp (ví dụ index/gap locks, lock-wait timeout khi 1 user gửi hàng trăm request dồn dập cùng lúc). Tiêu chuẩn nghiệm thu là **zero data corruption + bounded contention handling**.
    - `GlobalErrors` phải xử lý đầy đủ ngoại lệ tranh chấp khi thực thi và khi commit:
      - Bắt `ConcurrencyFailureException` (bao gồm `PessimisticLockingFailureException`, `CannotAcquireLockException`, `LockTimeoutException`, `OptimisticLockingFailureException`) $\to$ HTTP `409 CONFLICT` (`CONCURRENT_UPDATE` hoặc `CONCURRENCY_CONFLICT` tùy loại xung đột, thống nhất chuẩn `ApiError` với thông điệp trung lập, không lộ thông tin nội bộ).
-     - Bắt `TransactionSystemException`: **chỉ** ánh xạ sang HTTP `409` khi duyệt chuỗi `getCause()` xác nhận nguyên nhân gốc là xung đột đồng thời/khóa/optimistic lock/MySQL Error `1213` (Deadlock) hoặc `1205` (Lock wait timeout). Tránh ép tùy tiện mọi `TransactionSystemException` (như lỗi JPA validation `ConstraintViolationException` hay lỗi hệ thống khác) thành 409 — các lỗi không phải tranh chấp vẫn phải trả 500 hoặc mã lỗi phù hợp.
+     - Bắt `TransactionSystemException`: **chỉ** ánh xạ sang HTTP `409` khi duyệt chuỗi `getCause()` xác nhận nguyên nhân gốc là xung đột đồng thời/khóa/optimistic lock/MySQL Error `1213` (Deadlock) hoặc `1205` (Lock wait timeout). Tránh ép tùy tiện mọi `TransactionSystemException` (như lỗi JPA validation `ConstraintViolationException` hay lỗi hệ thống khác) thành 409; các lỗi không phải tranh chấp vẫn phải trả 500 hoặc mã lỗi phù hợp.
 
 ### 5.3. `OD-04`: Conditional State Transition trên `orders` & Hoàn kho Đúng Một Lần
 1. **Phân quyền & Ma trận trạng thái giữ nguyên Pha 1:**
@@ -221,8 +221,8 @@ Nếu giao thức khóa mới phát sinh hồi quy chức năng hoặc tranh ch�
 1. **Kiểm thử kiến trúc & hồi quy:**
    - `ArchitectureTest`: xác nhận `..service..` không vi phạm ranh giới Web/JPA/Hibernate và không gọi trực tiếp `JpaRepository.flush/saveAndFlush`.
    - `OrderServiceTest`, `FoodServiceTest`, và toàn bộ 90 baseline tests Pha 1 PASS sau khi cập nhật kỳ vọng `foodId ASC` có tài liệu hóa.
-2. **Kiểm thử đồng thời tích cực trên MySQL 8.4 thật (`ConcurrencyCorrectnessTests` — `IMP-02`, `TC-01` đến `TC-18`):**
-   - `TC-01`, `TC-02`: 50–100 luồng đặt trùng 1 món tồn 10 $\to$ đúng 10 suất commit, 0 oversell, `stock_quantity == 0`.
+2. **Kiểm thử đồng thời tích cực trên MySQL 8.4 thật (`ConcurrencyCorrectnessTests`: `IMP-02`, `TC-01` đến `TC-18`):**
+   - `TC-01`, `TC-02`: 50 đến 100 luồng đặt trùng 1 món tồn 10 $\to$ đúng 10 suất commit, 0 oversell, `stock_quantity == 0`.
    - `TC-03`, `TC-17`: Lỗi món thứ 2 / fault injection sau `reserveStock` $\to$ rollback đồng bộ kho, đơn, giỏ.
    - `TC-04`, `TC-10`, `TC-12`, `TC-13`: Double checkout cùng giỏ, 5 luồng `addToCart(+1)` cùng lúc (`1 -> 6`), 5 luồng tạo giỏ đầu tiên (`uq_carts_user` không lỗi 500), thêm giỏ song song checkout.
    - `TC-05`, `TC-06`, `TC-07`, `TC-08`, `TC-09`: 2 luồng cancel đơn `PENDING` (chỉ 1 thành công, hoàn kho 1 lần, luồng kia 409), confirm vs cancel race, Employee hủy `CONFIRMED` giữ nguyên `confirmed_by`/`confirmed_at`, Customer bị chặn 409 khi hủy `CONFIRMED`.

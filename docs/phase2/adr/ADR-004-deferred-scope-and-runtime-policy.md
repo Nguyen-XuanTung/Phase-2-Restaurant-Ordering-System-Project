@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Mã ADR** | `ADR-004` |
 | **Tiêu đề** | Trì hoãn `Idempotency-Key` cho Checkout, Minh bạch Hóa Giới hạn Retry `EMPTY_CART` và Chính sách Tinh chỉnh Runtime Dựa trên Bằng chứng |
-| **Tác giả / Vai trò** | Principal Software Architect (Subagent A) & Independent Senior Reviewer (Subagent G) |
+| **Tác giả / Vai trò** | Principal Software Architect & Independent Senior Reviewer |
 | **Ngày tạo** | `2026-11-16` |
 | **Trạng thái** | `DEFERRED` (`OD-06` / `IMP-13`); `CONDITIONAL / PENDING_EVIDENCE` (`IMP-14`) |
 | **Quyết định liên quan** | `OD-06`, `IMP-13`, `IMP-14` |
@@ -23,7 +23,7 @@
    - Tuy nhiên, việc xây dựng hoàn chỉnh `Idempotency-Key` đòi hỏi bảng `idempotency_records`, ràng buộc khóa `(user_id, idempotency_key)`, payload fingerprint hash (phát hiện tái sử dụng key khác payload), xử lý trạng thái in-flight khi 2 request đến cùng lúc, lưu trữ/serialize snapshot response `OrderDto`, và cơ chế dọn dẹp TTL.
 
 2. **Áp lực tinh chỉnh Tomcat / HikariCP / JVM (`IMP-14`, `F-14`):**
-   - Trong `src/main/resources/application.yml`, `spring.jpa.open-in-view: false` **đã được cấu hình sẵn từ Pha 1** (`#L19`) — không tính đây là đóng góp mới của Pha 2.
+   - Trong `src/main/resources/application.yml`, `spring.jpa.open-in-view: false` **đã được cấu hình sẵn từ Pha 1** (`#L19`), nên không tính đây là đóng góp mới của Pha 2.
    - `application.yml` hiện không ghi đè `server.tomcat.threads.max` hay `spring.datasource.hikari.maximum-pool-size` (theo `docs/phase2/00-handoff.md#L387`, cấu hình benchmark lịch sử trên Kaggle dùng `50 connections / 200 max threads` và `-Xms2g -Xmx6g`).
    - Kết quả profiling tại `docs/phase2/performance-baseline-report.md` (`B0`, `B3`) đã chứng minh điểm nghẽn chính làm bão hòa Kaggle 4 vCPU trong kịch bản `B0` là **CPU tính toán BCrypt cost=10** (~62.28 ms/lần tại `LoginService.login()`, chặn đứng `B3` ở 63.50 RPS), chứ chưa có bằng chứng cho thấy connection pool của HikariCP là nguyên nhân gốc rễ.
    - Nếu áp đặt ngay các con số "tỷ lệ vàng" theo suy đoán (ví dụ Tomcat `40`, Hikari `12`, heap `6GB`) trước khi sửa xong lỗi concurrency P0 và tối ưu read path P1, nhóm phát triển không thể cô lập tác động (`ablation`) và có nguy cơ tự gây nghẽn mới.
@@ -33,15 +33,15 @@
 ## 3. Options Considered (Các phương án xem xét)
 
 ### 3.1. Cho `Idempotency-Key` (`OD-06` / `IMP-13`)
-- **Phương án I1 — Triển khai đầy đủ `Idempotency-Key` ngay trong đợt code P0:**
+- **Phương án I1: Triển khai đầy đủ `Idempotency-Key` ngay trong đợt code P0:**
   Thêm bảng `idempotency_records`, filter/interceptor hoặc logic trong `OrderService.create` lưu payload hash + response JSON + TTL.
-- **Phương án I2 — Trì hoãn (`DEFERRED`) sang sau khi toàn bộ hạng mục P0 MUST-HAVE qua cổng G2; minh bạch hóa giới hạn trong OpenAPI (Được chọn):**
+- **Phương án I2: Trì hoãn (`DEFERRED`) sang sau khi toàn bộ hạng mục P0 MUST-HAVE qua cổng G2; minh bạch hóa giới hạn trong OpenAPI (Được chọn):**
   Giữ nguyên cơ chế `EMPTY_CART` hiện có kết hợp với Lock Anchor trên `users` (`ADR-001` giúp loại bỏ double checkout đồng thời `C02`), đồng thời ghi rõ giới hạn retry trong `openapi.yaml`.
 
 ### 3.2. Cho Cấu hình Runtime Tomcat / HikariCP (`IMP-14`)
-- **Phương án T1 — Đổi ngay `application.yml` sang cấu hình giả định (ví dụ Hikari `12`, Tomcat `40`):**
+- **Phương án T1: Đổi ngay `application.yml` sang cấu hình giả định (ví dụ Hikari `12`, Tomcat `40`):**
   Thiếu bằng chứng thực nghiệm sau sửa lỗi P0/P1, trộn lẫn thay đổi code với thay đổi runtime.
-- **Phương án T2 — Giữ nguyên cấu hình hiện tại (`CONDITIONAL / PENDING_EVIDENCE`), chỉ mở sweep khi profiling sau triển khai có bằng chứng nghẽn (Được chọn):**
+- **Phương án T2: Giữ nguyên cấu hình hiện tại (`CONDITIONAL / PENDING_EVIDENCE`), chỉ mở sweep khi profiling sau triển khai có bằng chứng nghẽn (Được chọn):**
   Hoàn thành `IMP-01` đến `IMP-12` trước, sau đó dùng Spring Boot Actuator (`hikaricp.connections.pending`, `acquire`, `tomcat.threads.busy`), JFR và MySQL metrics để quyết định có cần điều chỉnh hay không.
 
 ---
@@ -50,8 +50,8 @@
 
 | Quyết định | Lợi ích khi chọn | Rủi ro / Hạn chế chấp nhận |
 | :--- | :--- | :--- |
-| **`I2` — Trì hoãn `Idempotency-Key` (`OD-06`)** | Tập trung 100% nguồn lực kỹ thuật và kiểm thử vào các lỗi mất dữ liệu nghiêm trọng mức P0 (`Food`, `Cart`, `Order`, `GlobalErrors`, Flyway); không làm phình schema và logic lưu trữ response JSON. | Nếu client gặp network timeout sau khi server đã commit và người dùng kịp thêm món mới trước khi retry, một đơn mới vẫn được tạo. Được giảm thiểu bằng tài liệu hướng dẫn client gọi `GET /api/orders` để đối soát trước. |
-| **`T2` — Giữ mặc định Tomcat/Hikari (`IMP-14`)** | Bảo đảm tính khoa học cho **Ablation Study (`P2-10` / `IMP-15`)**: tách biệt được tác động của sửa concurrency + loại bỏ N+1 (`IMP-09`) khỏi tác động của runtime tuning; tránh cắt giảm pool tùy tiện gây `ConnectionTimeout` giả tạo dưới tải hỗn hợp. | Có thể chưa phải cấu hình kết nối tối ưu cho mọi tải nếu sau khi sửa `IMP-09` xuất hiện tranh chấp pool ở workload `B6`/`B7` — rủi ro này được xử lý bằng điều kiện mở lại sweep ở bước sau. |
+| **`I2`: Trì hoãn `Idempotency-Key` (`OD-06`)** | Tập trung 100% nguồn lực kỹ thuật và kiểm thử vào các lỗi mất dữ liệu nghiêm trọng mức P0 (`Food`, `Cart`, `Order`, `GlobalErrors`, Flyway); không làm phình schema và logic lưu trữ response JSON. | Nếu client gặp network timeout sau khi server đã commit và người dùng kịp thêm món mới trước khi retry, một đơn mới vẫn được tạo. Được giảm thiểu bằng tài liệu hướng dẫn client gọi `GET /api/orders` để đối soát trước. |
+| **`T2`: Giữ mặc định Tomcat/Hikari (`IMP-14`)** | Bảo đảm tính khoa học cho **Ablation Study (`P2-10` / `IMP-15`)**: tách biệt được tác động của sửa concurrency + loại bỏ N+1 (`IMP-09`) khỏi tác động của runtime tuning; tránh cắt giảm pool tùy tiện gây `ConnectionTimeout` giả tạo dưới tải hỗn hợp. | Có thể chưa phải cấu hình kết nối tối ưu cho mọi tải nếu sau khi sửa `IMP-09` xuất hiện tranh chấp pool ở workload `B6`/`B7`; rủi ro này được xử lý bằng điều kiện mở lại sweep ở bước sau. |
 
 ---
 

@@ -1,11 +1,11 @@
-# Quy trình Tái lập và Khôi phục Cơ sở dữ liệu (Database Reset Procedure)
+# Quy trình tái lập và khôi phục cơ sở dữ liệu (Database Reset Procedure)
 
-**Dự án:** ByteMe — Restaurant Ordering System Backend  
-**Mục tiêu:** Thiết lập quy chuẩn reset dữ liệu xác định (deterministic) trước mỗi phiên benchmark và kịch bản kiểm thử, giải quyết triệt để vấn đề seed gốc không idempotent mà không làm ảnh hưởng đến dữ liệu ngoài phạm vi kiểm thử.
+- **Dự án:** ByteMe: Restaurant Ordering System Backend
+- **Mục tiêu:** Thiết lập quy chuẩn reset dữ liệu xác định (deterministic) trước mỗi phiên benchmark và kịch bản kiểm thử, giải quyết triệt để vấn đề seed gốc không idempotent mà không làm ảnh hưởng đến dữ liệu ngoài phạm vi kiểm thử.
 
 ---
 
-## 1. Phân định Môi trường Cơ sở dữ liệu & Chính sách Bảo vệ (Database Protection Policy)
+## 1. Phân định môi trường cơ sở dữ liệu & chính sách bảo vệ (Database Protection Policy)
 
 Hệ thống phân tách rạch ròi các nhóm cơ sở dữ liệu với chính sách bảo vệ nghiêm ngặt:
 
@@ -52,14 +52,14 @@ Do hầu hết các khóa ngoại đều sử dụng `ON DELETE RESTRICT` (ngăn
 
 ## 3. Bản chất Phi đẳng trị (Non-Idempotent) của Seed Data gốc
 
-- Tệp `seed.sql` sử dụng các câu lệnh `INSERT INTO` tường minh với Primary Key cố định (Users 1–8, Foods 1–18, Orders 1001–1008...).
+- Tệp `seed.sql` sử dụng các câu lệnh `INSERT INTO` tường minh với Primary Key cố định (Users 1 đến 8, Foods 1 đến 18, Orders 1001 đến 1008...).
 - Tệp **không sử dụng** `INSERT IGNORE` hoặc `ON DUPLICATE KEY UPDATE`.
 - **Hệ quả:** Nếu chạy lại `seed.sql` trên cơ sở dữ liệu đã có dữ liệu mà chưa dọn dẹp, MySQL sẽ báo lỗi vi phạm khóa chính hoặc khóa unique (`uq_users_email`, `uq_foods_name`, `uq_carts_user`).
 - **Giải pháp chuẩn hóa:** Bắt buộc phải thực hiện xóa sạch dữ liệu 7 bảng theo đúng thứ tự Reverse-FK trước khi nạp lại `seed.sql`.
 
 ---
 
-## 4. Ngữ nghĩa Rollback & Kiểm toán Rủi ro Partial Commit trong MySQL 8.4
+## 4. Ngữ nghĩa rollback & kiểm toán rủi ro Partial Commit trong MySQL 8.4
 
 > [!WARNING]
 > **RỦI RO PARTIAL COMMIT VÀ STATEMENT-LEVEL ROLLBACK:**  
@@ -89,7 +89,7 @@ Cần phân biệt rạch ròi hai cấp độ khôi phục trạng thái CSDL t
 - **Khái niệm:** Khôi phục toàn bộ các bản ghi nghiệp vụ, quan hệ khóa ngoại, dữ liệu seed D0 và các bất biến số lượng / tài chính.
 - **Giới hạn AUTO_INCREMENT:**  
   Trong MySQL 8.4 InnoDB, bộ đếm AUTO_INCREMENT là một **high-water mark đơn điệu tăng**.
-  Khi nạp seed với explicit ID (Users 1–8, Foods 1–18, Orders 1001–1008), InnoDB tự động cập nhật bộ đếm lên $\max(\text{explicit\_id}) + 1$ **NẾU VÀ CHỈ NẾU** bộ đếm hiện tại nhỏ hơn ID nạp vào.  
+  Khi nạp seed với explicit ID (Users 1 đến 8, Foods 1 đến 18, Orders 1001 đến 1008), InnoDB tự động cập nhật bộ đếm lên $\max(\text{explicit\_id}) + 1$ **NẾU VÀ CHỈ NẾU** bộ đếm hiện tại nhỏ hơn ID nạp vào.
   Tuy nhiên, nếu trước đó một bài test đã tạo order có ID lớn hơn (ví dụ: `1009`, `2000`), việc `DELETE` toàn bộ bảng và `INSERT` lại 1001..1008 **KHÔNG BAO GIỜ KÉO LÙI BỘ ĐẾM AUTO_INCREMENT VỀ 1009**! Bộ đếm sẽ giữ nguyên ở mức `2001`. Đơn hàng tiếp theo không có ID tường minh sẽ nhận ID `2001`.
 - **Đánh giá phù hợp:** Phù hợp cho các bài kiểm thử logic nghiệp vụ, service tests, web tests, nơi mà tính liên tục của ID không phải là điều kiện tiên quyết.
 

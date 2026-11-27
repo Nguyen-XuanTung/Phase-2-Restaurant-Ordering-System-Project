@@ -1,6 +1,6 @@
 # BÁO CÁO PHẢN BIỆN KỸ THUẬT VÀ ĐỐI CHIẾU MÃ NGUỒN PHA 2 (JOINT SPECIFICATION REVIEW LOG)
 
-- **Dự án:** ByteMe — Restaurant Ordering System Backend
+- **Dự án:** ByteMe: Restaurant Ordering System Backend
 - **Repository:** `Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project`
 - **Nhánh:** `TungBeng`
 - **Baseline Commit SHA:** `510f6415b6af535ceec77213f0b0c7d5082123f7` (`p1-frozen-for-phase2`)
@@ -20,8 +20,8 @@ Phiên làm việc này tập trung thẩm định, đối chiếu chéo và chu
 1. **Dự thảo ChatGPT:** `docs/phase2/PHASE2_SPEC_REVIEW_V1.md`.
 2. **Đặc tả Antigravity:** `docs/phase2/PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md` và `docs/phase2/PHASE2_DEVELOPER_HANDOFF.md`.
 3. **Báo cáo thực nghiệm cơ sở:**
-   - `docs/phase2/concurrency-baseline-report.md` (Nhiệm vụ P2-02, 10 probes C01–C10).
-   - `docs/phase2/performance-baseline-report.md` (Nhiệm vụ P2-03, 8 kịch bản B0–B7).
+   - `docs/phase2/concurrency-baseline-report.md` (Nhiệm vụ P2-02, 10 probes C01 đến C10).
+   - `docs/phase2/performance-baseline-report.md` (Nhiệm vụ P2-03, 8 kịch bản B0 đến B7).
    - `docs/phase2/benchmark-methodology.md`.
    - `docs/phase2/00-handoff.md`.
 4. **Mã nguồn thực tế Pha 1 tại commit `510f641`:**
@@ -54,7 +54,7 @@ Phiên làm việc này tập trung thẩm định, đối chiếu chéo và chu
 Bản dự thảo `PHASE2_SPEC_REVIEW_V1.md` của ChatGPT đã thể hiện tư duy phản biện kỹ thuật sắc sảo, vạch trần nhiều nhận định chủ quan và thiếu kiểm chứng trong các tài liệu đặc tả trước đó:
 
 1. **State Machine Enum thực tế:**
-   - *ChatGPT chỉ ra:* Trạng thái thực tế trong mã nguồn là `PENDING`, `CONFIRMED`, `PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED` — không phải `PREPARING` hay `DELIVERING`.
+   - *ChatGPT chỉ ra:* Trạng thái thực tế trong mã nguồn là `PENDING`, `CONFIRMED`, `PROCESSING`, `SHIPPING`, `COMPLETED`, `CANCELLED`, không phải `PREPARING` hay `DELIVERING`.
    - *Bằng chứng mã nguồn:* [`OrderStatus.java:3`](../../src/main/java/org/example/entity/OrderStatus.java#L3):
      ```java
      public enum OrderStatus { PENDING, CONFIRMED, PROCESSING, SHIPPING, COMPLETED, CANCELLED }
@@ -148,7 +148,7 @@ Qua quá trình rà soát đối chiếu, Antigravity đã nhận diện và hi�
 | **Bản chất C03** | Khẳng định C03 chứng minh "Double Stock Refund" | C03 chứng minh cả 2 request cùng nhận HTTP 200, nhưng tồn kho chỉ hoàn 3 (bị Lost Update chứ không phải hoàn 6). | `Phase1ConcurrencyProbe.java:368` |
 | **Bản chất C04** | Coi `confirmed_by != null` trên đơn CANCELLED là lỗi dữ liệu | `confirmed_by` là vết kiểm toán lịch sử ghi nhận ai đã duyệt đơn trước khi bị hủy. | `OrderService.java:139-143` |
 | **Mục tiêu N+1 Query** | "Giảm từ $1+N$ về đúng 1 câu lệnh duy nhất" | Giảm về $O(1)$ câu lệnh độc lập với $N$ (thực tế là $\le 3$ câu SQL: count + page IDs + batch items). | `OrderRepository.java:24-27` |
-| **Tiêu chí nghiệm test** | "Bộ Concurrency Probe C01–C10 phải PASS 100%" | Probe cũ dùng để chứng minh lỗi; cần tạo bộ test mới `ConcurrencyCorrectnessTests` với assertions đúng cho Pha 2. | `Phase1ConcurrencyProbe.java` |
+| **Tiêu chí nghiệm test** | "Bộ Concurrency Probe C01 đến C10 phải PASS 100%" | Probe cũ dùng để chứng minh lỗi; cần tạo bộ test mới `ConcurrencyCorrectnessTests` với assertions đúng cho Pha 2. | `Phase1ConcurrencyProbe.java` |
 | **Xử lý ngoại lệ 409** | Tuyên bố `GlobalErrors` hoàn toàn chưa bắt `CannotAcquireLockException` | `CannotAcquireLockException` là con của `PessimisticLockingFailureException`. Lỗi 500 thực tế do `TransactionSystemException` bọc khi commit. | `GlobalErrors.java:66-70` |
 
 ---

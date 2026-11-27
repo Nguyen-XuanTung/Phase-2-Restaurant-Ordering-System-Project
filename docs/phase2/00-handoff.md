@@ -1,12 +1,12 @@
 # BẢN KẾT LUẬN & KẾ HOẠCH TRIỂN KHAI PHA 2
 
-**Dự án:** ByteMe — Restaurant Ordering System Backend  
-**Mục đích:** Tài liệu bàn giao cho nhóm phát triển, làm căn cứ để code, kiểm thử, benchmark và viết báo cáo Pha 2.  
+- **Dự án:** ByteMe: Restaurant Ordering System Backend
+- **Mục đích:** Tài liệu bàn giao cho nhóm phát triển, làm căn cứ để code, kiểm thử, benchmark và viết báo cáo Pha 2.
 **Ngày lập:** 11/11/2026  
 **Repository:** https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project  
 **Mốc mã nguồn đã kiểm toán tĩnh:** `510f6415b6af535ceec77213f0b0c7d5082123f7`  
 **Mốc JAR của benchmark lịch sử:** `ed8be73` (theo báo cáo của nhóm Pha 1).  
-**Trạng thái:** BẢN CHỐT PHẠM VI VÀ KẾ HOẠCH PHÁT TRIỂN — **không phải tuyên bố Pha 2 đã hoàn thành**.
+**Trạng thái:** BẢN CHỐT PHẠM VI VÀ KẾ HOẠCH PHÁT TRIỂN, **không phải tuyên bố Pha 2 đã hoàn thành**.
 
 > **Đọc mục 1, 2, 6, 7 và 12 trước khi bắt đầu code.** Tài liệu này chọn rõ các công việc bắt buộc và các ứng viên chỉ thực hiện khi được chứng minh. Các kết luận về code là kiểm toán tĩnh; chưa có kết quả chạy JUnit, Testcontainers, profiling hoặc benchmark mới trong lần lập tài liệu này. Tuyệt đối không dùng các mức cải thiện dự kiến làm số liệu thực nghiệm.
 
@@ -245,7 +245,7 @@ flowchart TB
 |---|---|---|---|---|
 | P2-00 | **P0** | Chốt baseline SHA, diff từ `ed8be73` → `510f6415`, giữ nhánh tag P1 | Ngay | `baseline-manifest.md`, tag/commit |
 | P2-01 | **P0** | Build/test baseline, snapshot schema, script reset DB | P2-00 | Test report, reset scripts |
-| P2-02 | **P0** | Viết concurrency regression tests **trên code P1 chưa sửa** | P2-01 | C01–C10 kèm DB assertions |
+| P2-02 | **P0** | Viết concurrency regression tests **trên code P1 chưa sửa** | P2-01 | C01 đến C10 kèm DB assertions |
 | P2-03 | **P0** | Đo baseline Kaggle và profiling Auth/Read/Write | P2-01 | Notebook/script/log raw, metrics, dashboard/CSV |
 | P2-04 | **P0** | Thiết kế + implement cơ chế consistency cho stock/checkout/cancel/cart | P2-02 + ADR | Code, migration nếu có, test PASS |
 | P2-05 | **P0** | Rerun correctness, workload checkout sau P2-04 | P2-04 | Before/after invariant, conflicts, TPS/P95 |
@@ -260,7 +260,7 @@ flowchart TB
 
 ### 6.2. Chi tiết task để giao cho lập trình viên
 
-#### P2-00 — Khóa phạm vi, commit và môi trường
+#### P2-00: Khóa phạm vi, commit và môi trường
 
 **Việc làm:**
 
@@ -271,7 +271,7 @@ flowchart TB
 
 **Done:** người khác checkout đúng commit/build và biết khác gì so với JAR lịch sử.
 
-#### P2-01 — Chuẩn hóa công cụ kiểm thử/tái lập
+#### P2-01: Chuẩn hóa công cụ kiểm thử/tái lập
 
 **Việc làm:**
 
@@ -282,14 +282,14 @@ flowchart TB
 
 **Done:** build/test/reload DB chạy được theo hướng dẫn không phải sửa tay script.
 
-#### P2-02 — Bộ test correctness trước khi sửa
+#### P2-02: Bộ test correctness trước khi sửa
 
 **Bắt buộc có tối thiểu:**
 
 | Test ID | Setup | Khẳng định sau khi các thread kết thúc |
 |---|---|---|
 | C01 | 100 khách độc lập, mỗi giỏ 1 suất, stock=10 | Số suất commit ≤10, conservation đúng, không có order hỏng |
-| C02 | 10–20 checkout đồng thời trên **một giỏ** | Không có hai đơn commit ngoài ý muốn; giỏ/stock nhất quán |
+| C02 | 10 đến 20 checkout đồng thời trên **một giỏ** | Không có hai đơn commit ngoài ý muốn; giỏ/stock nhất quán |
 | C03 | Hai cancel cùng order PENDING | Chỉ hoàn kho 1 lần; terminal state đúng |
 | C04 | Cancel vs confirm / status | Không mất transition, timestamp hợp lệ |
 | C05 | Admin điều chỉnh stock vs checkout | Kết quả theo đúng chính sách ghi đã công bố |
@@ -303,7 +303,7 @@ flowchart TB
 
 **Done:** có bằng chứng **P1 trước sửa**: pass/fail + SQL/transaction trace tối thiểu; lưu cả trường hợp test không tái hiện lỗi (không bịa bug).
 
-#### P2-03 — Profiling baseline Pha 1
+#### P2-03: Profiling baseline Pha 1
 
 **Đầu việc:**
 
@@ -314,7 +314,7 @@ flowchart TB
 
 **Done:** có bảng giả thuyết `h1..hN` gồm metric và quyết định **confirmed / rejected / inconclusive**, không chỉ “P95 cao do CPU”.
 
-#### P2-04 — Correctness-focused transaction design
+#### P2-04: Correctness-focused transaction design
 
 **Công việc triển khai theo ADR:**
 
@@ -327,9 +327,9 @@ flowchart TB
 
 **File dự kiến:** `service/OrderService.java`, `CartService.java`, `FoodService.java`, `repository/CartRepository.java`, `OrderRepository.java`, `FoodRepository.java`, `entity/Food.java`, `entity/Order.java`, `common/GlobalErrors.java`, migration, tests. Danh sách là phạm vi rà soát, không phải lệnh phải sửa toàn bộ.
 
-**Done:** C01–C10 pass theo contract; regression PASS; không chấp nhận “zero deadlock” là tiêu chuẩn, thay bằng **zero corruption + bounded handling of contention**.
+**Done:** C01 đến C10 pass theo contract; regression PASS; không chấp nhận “zero deadlock” là tiêu chuẩn, thay bằng **zero corruption + bounded handling of contention**.
 
-#### P2-06 — Read-path/N+1 optimization
+#### P2-06: Read-path/N+1 optimization
 
 **Đường đi nghi vấn có cơ sở:** `OrderService.list()` → `OrderRepository.search()` (paged) → `OrderDto.fromEntity()` → `order.getItems()` LAZY. Đếm SQL với page size 1, 5, 20, 50. So sánh:
 
@@ -342,7 +342,7 @@ flowchart TB
 
 **Done:** có số SQL/request, CPU/allocation, latency trước/sau; nếu lợi ích không đáng kể thì ghi “không triển khai”.
 
-#### P2-07 — Query & schema optimization
+#### P2-07: Query & schema optimization
 
 - `FoodRepository.searchActive()` dùng `%keyword%` và `LOWER`; kiểm tra với dữ liệu tăng.
 - `orders` lọc `userId`, `status`, `orderType`, sắp xếp `createdAt, id`; EXPLAIN theo từng query thực tế và tỷ lệ dữ liệu.
@@ -352,7 +352,7 @@ flowchart TB
 
 **Done:** mỗi index/ràng buộc mới có mục đích, query plan, benchmark hoặc correctness test tương ứng.
 
-#### P2-08 — Cấu hình runtime
+#### P2-08: Cấu hình runtime
 
 - **Đừng** áp ngay `Tomcat 40`, `Hikari 12`, heap 6GB. Đó chỉ là giả thuyết.
 - Đo baseline rồi thử **một biến mỗi lượt**: Hikari pool (ví dụ 10/20/35/50), Tomcat threads (24/50/100/200), heap/GC chỉ thử nếu JFR chỉ ra vấn đề.
@@ -361,7 +361,7 @@ flowchart TB
 
 **Done:** có tập kết quả và lựa chọn giữ/đổi cấu hình; không tuyên bố tối ưu tuyệt đối.
 
-#### P2-09 — Cache tùy chọn
+#### P2-09: Cache tùy chọn
 
 - `FoodDto` có `stockQuantity`, `price`, `status`; cache cả DTO đồng nghĩa phải xử lý dữ liệu cũ khi checkout/cancel/admin update.
 - So sánh không-cache, cache metadata tĩnh có chọn lọc, full DTO có TTL/invalidation (nếu cho phép), hoặc query optimization.
@@ -390,7 +390,7 @@ flowchart TB
 | Total requests / iterations | 18,029 / 4,507 |
 | HTTP RPS trung bình | 99.477 |
 | HTTP duration avg / p50 / p90 | 2.2s / ~1.15s / 7.33s |
-| HTTP p95 / p99 | ~8.55–8.56s / 10.02s |
+| HTTP p95 / p99 | ~8.55 đến 8.56s / 10.02s |
 | HTTP failed | 0% (theo k6) |
 | Iteration p95 | 18.58s |
 | Ngưỡng đặt ra | HTTP p95 <500ms, p99 <1,200ms; rate lỗi <1% |
@@ -412,10 +412,10 @@ Mỗi run ghi manifest JSON/CSV; không chỉ chụp màn hình notebook.
 | Scenario | Mục tiêu | Yêu cầu dữ liệu | Metric nổi bật |
 |---|---|---|---|
 | B0 Legacy | Đối chiếu bài đo P1 cũ | Seed D0 | RPS, per-endpoint P95, CPU crypto |
-| B1 Catalog | Đọc menu | D0–D3 | read RPS, DB SQL, p95 |
-| B2 Search | Query/filter theo quy mô | D0–D3, đa dạng keyword | EXPLAIN, rows scanned, p95 |
+| B1 Catalog | Đọc menu | D0 đến D3 | read RPS, DB SQL, p95 |
+| B2 Search | Query/filter theo quy mô | D0 đến D3, đa dạng keyword | EXPLAIN, rows scanned, p95 |
 | B3 Authentication | Đo BCrypt/RSA/filter | Tài khoản fixture; không vượt limit ngoài chủ đích | CPU time/auth, latency, reject counts |
-| B4 Order List | N+1/paging | D1–D3 | SQL/request, page P95, correctness |
+| B4 Order List | N+1/paging | D1 đến D3 | SQL/request, page P95, correctness |
 | B5 Checkout | Đặt hàng thực tế | Mỗi VU có tài khoản/giỏ chuẩn bị trước | committed orders/s, stock invariants |
 | B6 Mixed | Hành vi phối hợp hợp lý | Workload tỷ lệ được công bố, không nói là khảo sát | capacity curve, endpoint P95 |
 | B7 Hot-Stock | Tranh chấp cùng Food | Có stock hữu hạn, user độc lập | success/conflict/deadlock, lock waits |
@@ -441,7 +441,7 @@ Mỗi run ghi manifest JSON/CSV; không chỉ chụp màn hình notebook.
 
 - Cùng workload, cùng dataset, cùng cấu hình/CPU quota, cùng độ dài warm-up và đo; không chạy k6 song song với workload khác.
 - Cùng một notebook session/host khi khả thi; chạy P1/P2 xen kẽ hoặc ABBA để giảm tác động thứ tự/JIT/cache. Lặp **ít nhất 3 lần** cho bước đánh giá chính, tốt hơn 5+ lần khi có thể; công bố mọi lần.
-- So sánh ở **cùng offered load**; dựng đường throughput–latency, không chỉ so RPS peak. Dùng k6 `constant-arrival-rate`/`ramping-arrival-rate` nếu muốn mô hình open; nếu chạy closed model (`stages`) phải giải thích feedback/coordinated omission.
+- So sánh ở **cùng offered load**; dựng đường throughput và latency, thay vì chỉ so RPS peak. Dùng k6 `constant-arrival-rate`/`ramping-arrival-rate` nếu muốn mô hình open; nếu chạy closed model (`stages`) phải giải thích feedback/coordinated omission.
 - Ghi CPU của **k6** riêng khi chạy chung host; nếu load generator quá tải, kết luận giới hạn đo và điều chỉnh.
 - Tránh thay code + schema + heap + pool + workload cùng lúc: không thể quy tác động cho một thay đổi.
 - Với mỗi cải tiến, có `baseline → feature X → (X+Y) → final` và thí nghiệm bật/tắt phù hợp; nếu cuối cùng có nhiều hạng mục thì bổ sung ablation.
@@ -525,10 +525,10 @@ Các mục sau **đã có hoặc chưa chứng minh cần thiết**:
 - BigDecimal, snapshot tên/giá món, soft-delete, seed.
 - Tối ưu `CartService.toCartDto()` bằng batch Food IDs (đã có; chỉ cần đo các đường khác).
 - “BCrypt đang giữ DB connection suốt quá trình hash” (không được xác nhận ở LoginService hiện tại; transaction đọc nằm ở repository).
-- “500 VUs chứng minh CPU bão hòa”, “200 threads/50 connections chắc chắn sai”, “Caffeine chắc chắn x2–x5”, “CQRS giảm 40–60% heap”: **không có bằng chứng hiện tại**.
+- “500 VUs chứng minh CPU bão hòa”, “200 threads/50 connections chắc chắn sai”, “Caffeine chắc chắn x2 đến x5”, “CQRS giảm 40 đến 60% heap”: **không có bằng chứng hiện tại**.
 - `@Version`/row locks/atomic update không tự động chứng minh zero deadlock; phải test, xử lý trạng thái và thứ tự lock.
 
-**Cảnh báo kỹ thuật:** schema dùng `stock_quantity` và `status` (`ACTIVE`/`INACTIVE`) — không copy SQL ví dụ của Gemini có cột `stock`/`available` vốn không tồn tại. `orders` không có cột `total_amount`: tính từ items.
+**Cảnh báo kỹ thuật:** schema dùng `stock_quantity` và `status` (`ACTIVE`/`INACTIVE`), không sao chép SQL ví dụ không khớp lược đồ có cột `stock`/`available` vốn không tồn tại. `orders` không có cột `total_amount`: tính từ items.
 
 ---
 
@@ -552,10 +552,10 @@ Các mục sau **đã có hoặc chưa chứng minh cần thiết**:
 
 | Nhánh công việc | Người phụ trách (điền sau) | Đầu ra được review |
 |---|---|---|
-| Baseline, Kaggle, monitoring | `TBD` | P2-00, P2-01, P2-03, P2-10 |
-| Concurrency/transaction/DB | `TBD` | P2-02, P2-04, P2-05 |
-| ORM/query/schema & read path | `TBD` | P2-06, P2-07 |
-| Docs, tests, QA, API compatibility | `TBD` | P2-11, ADR, PR reviews |
+| Baseline, Kaggle, monitoring | Chưa phân công | P2-00, P2-01, P2-03, P2-10 |
+| Concurrency/transaction/DB | Chưa phân công | P2-02, P2-04, P2-05 |
+| ORM/query/schema & read path | Chưa phân công | P2-06, P2-07 |
+| Docs, tests, QA, API compatibility | Chưa phân công | P2-11, ADR, PR reviews |
 
 **Git workflow:**
 
@@ -569,16 +569,16 @@ Các mục sau **đã có hoặc chưa chứng minh cần thiết**:
 
 ## 12. CHECKLIST BÀN GIAO CHO NGƯỜI CODE
 
-### Giai đoạn 0 — Không sửa ứng dụng
+### Giai đoạn 0: Không sửa ứng dụng
 
 - [ ] Checkout đúng SHA nền, tạo tag và diff với commit JAR cũ.
 - [ ] Chạy `mvn test`, Docker Compose, smoke tests, xác nhận OpenAPI hoạt động.
 - [ ] Chụp schema/dataset/Java/MySQL/k6 versions và build manifest.
 - [ ] Chạy P1 B0 và các scenario mới **trước** bất kỳ tối ưu.
-- [ ] Viết C01–C10, ghi kết quả P1 thực tế.
+- [ ] Viết C01 đến C10, ghi kết quả P1 thực tế.
 - [ ] Profiling tối thiểu CPU, Hikari, SQL, threads/GC, MySQL locks.
 
-### Giai đoạn 1 — Xử lý correctness
+### Giai đoạn 1: Xử lý correctness
 
 - [ ] Có ADR-001 giải thích lựa chọn locking/atomic/version.
 - [ ] Checkout song song không bán vượt tồn kho; conservation được chứng minh.
@@ -588,7 +588,7 @@ Các mục sau **đã có hoặc chưa chứng minh cần thiết**:
 - [ ] Có kiểm thử rollback lỗi và retry/duplicate theo phạm vi đã chốt.
 - [ ] Mọi integration tests + ArchUnit PASS.
 
-### Giai đoạn 2 — Performance theo bằng chứng
+### Giai đoạn 2: Performance theo bằng chứng
 
 - [ ] Có SQL count/page và EXPLAIN từ baseline.
 - [ ] Chỉ thay read path/index nếu số liệu cho thấy cần; giữ correctness.
@@ -597,7 +597,7 @@ Các mục sau **đã có hoặc chưa chứng minh cần thiết**:
 - [ ] Có run P1 và P2 cùng hardware/workload/data, lặp nhiều lần.
 - [ ] Có ablation so sánh đóng góp từng hạng mục.
 
-### Giai đoạn 3 — Hoàn thiện hồ sơ Pha 2
+### Giai đoạn 3: Hoàn thiện hồ sơ Pha 2
 
 - [ ] README mô tả kiến trúc P1, kiến trúc P2, quyết định và lý do.
 - [ ] OpenAPI cập nhật nếu có thay đổi HTTP behavior/header.
@@ -612,42 +612,42 @@ Các mục sau **đã có hoặc chưa chứng minh cần thiết**:
 
 ## 13. TÀI LIỆU NGUỒN ĐÃ KIỂM TRA (LINK CỐ ĐỊNH THEO COMMIT)
 
-> Các link sau cố định ở `510f6415...` để tránh việc `master` thay đổi làm sai dẫn chứng. Đường dẫn và dòng có thể dùng trực tiếp cho code review. Các tài liệu Gemini trước đây là nguồn gợi ý giả thuyết, **không phải** bằng chứng thực nghiệm.
+> Các link sau cố định ở `510f6415...` để tránh việc `master` thay đổi làm sai dẫn chứng. Đường dẫn và dòng có thể dùng trực tiếp cho code review. Các ghi chú giả thuyết ban đầu chỉ mang tính tham khảo, **không phải** bằng chứng thực nghiệm.
 
 **Tổng quan và triển khai:**
 
-- [README.md — công nghệ, 18 UC, hướng dẫn chạy](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/README.md)
-- [pom.xml — dependencies, Java 21/Spring Boot](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/pom.xml)
-- [compose.yaml — MySQL + backend](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/compose.yaml)
-- [application.yml — OSIV=false, auth/runtime config](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/resources/application.yml#L17-L36)
+- [README.md: công nghệ, 18 UC, hướng dẫn chạy](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/README.md)
+- [pom.xml: dependencies, Java 21/Spring Boot](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/pom.xml)
+- [compose.yaml: MySQL + backend](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/compose.yaml)
+- [application.yml: OSIV=false, auth/runtime config](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/resources/application.yml#L17-L36)
 - [Kiến trúc hiện tại và các giới hạn đã thừa nhận](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/docs/architecture-single-restaurant.md#L123-L133)
 
 **Core nghiệp vụ:**
 
-- [OrderService.java — checkout/list/cancel/state transitions](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/OrderService.java#L29-L135)
-- [FoodService.java — reserveStock/releaseStock](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/FoodService.java#L98-L119)
-- [CartService.java — add/update/remove/cart checkout](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/CartService.java#L25-L105)
-- [OrderRepository.java — findPage/count](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/repository/OrderRepository.java#L12-L29)
-- [FoodRepository.java — active/search](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/repository/FoodRepository.java#L8-L24)
-- [Order.java — `items` LAZY default; no @Version](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/entity/Order.java#L63-L70)
-- [Food.java — `stock_quantity` entity; no @Version](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/entity/Food.java#L30-L38)
-- [OrderDto.java — `order.getItems()`](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/dto/OrderDto.java#L14-L24)
-- [FoodDto.java — bao gồm stock/price/status](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/dto/FoodDto.java#L6-L12)
-- [schema.sql — 7 bảng, keys/constraints](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/resources/db/schema.sql)
-- [database-design.md — giới hạn P1 và seed](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/docs/database-design.md#L96-L120)
+- [OrderService.java: checkout/list/cancel/state transitions](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/OrderService.java#L29-L135)
+- [FoodService.java: reserveStock/releaseStock](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/FoodService.java#L98-L119)
+- [CartService.java: add/update/remove/cart checkout](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/CartService.java#L25-L105)
+- [OrderRepository.java: findPage/count](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/repository/OrderRepository.java#L12-L29)
+- [FoodRepository.java: active/search](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/repository/FoodRepository.java#L8-L24)
+- [Order.java: `items` LAZY default; no @Version](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/entity/Order.java#L63-L70)
+- [Food.java: `stock_quantity` entity; no @Version](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/entity/Food.java#L30-L38)
+- [OrderDto.java: `order.getItems()`](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/dto/OrderDto.java#L14-L24)
+- [FoodDto.java: bao gồm stock/price/status](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/dto/FoodDto.java#L6-L12)
+- [schema.sql: 7 bảng, keys/constraints](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/resources/db/schema.sql)
+- [database-design.md: giới hạn P1 và seed](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/docs/database-design.md#L96-L120)
 
 **Bảo mật, test và benchmark:**
 
-- [SecurityConfiguration.java — role access](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/config/SecurityConfiguration.java#L18-L48)
-- [LoginService.java — auth flow](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/LoginService.java#L20-L37)
-- [MySqlAccountRepository.java — transaction đọc credential](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/repository/MySqlAccountRepository.java#L49-L57)
-- [LoginRateLimiter.java — synchronized take()](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/platform/security/LoginRateLimiter.java#L17-L27)
-- [GlobalErrors.java — conflict handling](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/common/GlobalErrors.java#L50-L70)
-- [ArchitectureTest.java — dependency rules](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/test/java/org/example/ArchitectureTest.java)
-- [OrderIntegrationTest.java — rollback/stock tests tuần tự](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/test/java/org/example/OrderIntegrationTest.java#L66-L119)
-- [Kaggle baseline README — JAR SHA và các chỉ số](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/kaggle/results/phase1-baseline/README.md)
-- [k6-summary.txt — kết quả máy đo](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/kaggle/results/phase1-baseline/k6-summary.txt)
-- [Kaggle notebook — setup và 4 calls/iteration](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/kaggle/script/byteme_kaggle_benchmark.ipynb)
+- [SecurityConfiguration.java: role access](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/config/SecurityConfiguration.java#L18-L48)
+- [LoginService.java: auth flow](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/service/LoginService.java#L20-L37)
+- [MySqlAccountRepository.java: transaction đọc credential](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/repository/MySqlAccountRepository.java#L49-L57)
+- [LoginRateLimiter.java: synchronized take()](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/platform/security/LoginRateLimiter.java#L17-L27)
+- [GlobalErrors.java: conflict handling](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/main/java/org/example/common/GlobalErrors.java#L50-L70)
+- [ArchitectureTest.java: dependency rules](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/test/java/org/example/ArchitectureTest.java)
+- [OrderIntegrationTest.java: rollback/stock tests tuần tự](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/src/test/java/org/example/OrderIntegrationTest.java#L66-L119)
+- [Kaggle baseline README: JAR SHA và các chỉ số](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/kaggle/results/phase1-baseline/README.md)
+- [k6-summary.txt: kết quả máy đo](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/kaggle/results/phase1-baseline/k6-summary.txt)
+- [Kaggle notebook: setup và 4 calls/iteration](https://github.com/Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project/blob/510f6415b6af535ceec77213f0b0c7d5082123f7/kaggle/script/byteme_kaggle_benchmark.ipynb)
 
 ---
 

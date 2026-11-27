@@ -1,11 +1,11 @@
-# ByteMe Phase 2 — Quick Developer Handoff Guide
+# ByteMe Phase 2: Quick Developer Handoff Guide
 
 > **Dành cho Kỹ sư Phát triển Phần mềm (Developer Quick-Start Handoff Guide)**
-> **Dự án:** ByteMe — Restaurant Ordering System Backend
+> **Dự án:** ByteMe: Restaurant Ordering System Backend
 > **Nhánh Làm Việc:** `TungBeng` | **Baseline Commit SHA:** `510f6415b6af535ceec77213f0b0c7d5082123f7` (`p1-frozen-for-phase2`)
 > **Tài liệu Đặc tả Chi tiết (Source of Truth):** [`docs/phase2/PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md`](./PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md)
 > **Nhật ký Phản biện Kỹ thuật:** [`docs/phase2/PHASE2_SPEC_REVIEW_LOG.md`](./PHASE2_SPEC_REVIEW_LOG.md)
-> **Trạng thái Tài liệu:** `READY_FOR_APPROVAL` — **Tuyệt đối KHÔNG viết mã nguồn trước khi được phê duyệt Cổng G0**.
+> **Trạng thái Tài liệu:** `READY_FOR_APPROVAL`. **Tuyệt đối KHÔNG viết mã nguồn trước khi được phê duyệt Cổng G0**.
 
 ---
 
@@ -33,7 +33,7 @@ Hệ thống Pha 1 đã hoàn thiện phần khung nghiệp vụ và đang vận
 5. **Admin PUT ghi đè mất tồn kho (F-05)**: Admin sửa thông tin món ăn bằng giá trị tồn kho tuyệt đối ghi đè làm mất số lượng khách vừa đặt mua thành công (Probe C05).
 6. **Hai checkout cùng một giỏ hàng (F-06)**: Phát sinh deadlock chu trình và lỗi unhandled khi 2 luồng cùng checkout 1 giỏ (Probe C02).
 7. **Thiếu xử lý lỗi xung đột 409 toàn diện (F-07)**: `GlobalErrors` chưa bắt `TransactionSystemException` bọc deadlock khi commit ngoài repository, làm trôi lỗi ra ngoài thành HTTP 500 INTERNAL_ERROR.
-8. **Vấn nạn N+1 Query trên `GET /api/orders` (F-08)**: Duyệt lazy collection `order.getItems()` trong vòng lặp làm phát sinh 16–22 câu lệnh SQL phụ cho mỗi request (Kịch bản tải B5: 712K queries trong 60s).
+8. **Vấn nạn N+1 Query trên `GET /api/orders` (F-08)**: Duyệt lazy collection `order.getItems()` trong vòng lặp làm phát sinh 16 đến 22 câu lệnh SQL phụ cho mỗi request (Kịch bản tải B5: 712K queries trong 60s).
 9. **Quét bảng khi tìm kiếm món ăn (F-09)**: Truy vấn `LIKE %keyword%` quét toàn bộ bảng `foods`, thiếu chỉ mục kết hợp với `category_id`.
 10. **CSDL thiếu ràng buộc CHECK & Migration có phiên bản (F-10, F-11)**: Chưa có `CHECK (stock_quantity >= 0)` ở tầng CSDL và thiếu công cụ quản lý migration (Flyway).
 
@@ -43,7 +43,7 @@ Hệ thống Pha 1 đã hoàn thiện phần khung nghiệp vụ và đang vận
 
 Xây dựng hệ thống theo mô hình **"Performance- and Concurrency-Improved Layered Monolith"** với các giao thức kỹ thuật chuẩn hóa:
 
-### 3.1. Trừ Kho Nguyên Tử & Phối Hợp Persistence Context (`OD-01`)
+### 3.1. Trừ kho nguyên tử & phối hợp Persistence Context (`OD-01`)
 - Thực thi câu lệnh **Atomic Conditional SQL Update**:
   ```sql
   UPDATE foods
@@ -66,7 +66,7 @@ Xây dựng hệ thống theo mô hình **"Performance- and Concurrency-Improved
   $$\text{users (theo userId)} \longrightarrow \text{foods (sắp xếp strictly theo food\_id ASC)} \longrightarrow \text{orders / order\_items}$$
 - **Kiểm soát Timeout & Deadlock (Bỏ mọi tuyên bố an toàn tuyệt đối)**:
   * Không tuyên bố "an toàn tuyệt đối" hay "loại bỏ 100% mọi deadlock".
-  * Dưới tải dồn dập, các luồng xếp hàng chờ khóa user row có thể chạm ngưỡng `innodb_lock_wait_timeout` (khuyến nghị cấu hình 5–10s cho web transaction).
+  * Dưới tải dồn dập, các luồng xếp hàng chờ khóa user row có thể chạm ngưỡng `innodb_lock_wait_timeout` (khuyến nghị cấu hình 5 đến 10s cho web transaction).
   * Hệ thống bắt ngoại lệ timeout và deadlock, chuyển đổi thành HTTP 409 Conflict có kiểm soát.
 
 ### 3.3. State Machine Đơn Hàng & Hoàn Tồn Kho Đúng Một Lần (`OD-04`)
@@ -207,7 +207,7 @@ Kỹ sư phát triển thực hiện tuần tự theo 16 nhiệm vụ trong Back
 6. **KỶ LUẬT GIT & BẢO MẬT**:
    - Không commit trực tiếp lên nhánh `master`.
    - Không thực hiện `git push` khi chưa có sự đồng ý của Hội đồng Kỹ thuật.
-   - Luôn giữ các file `.agents/` và `.ai-local/` nằm ngoài git index thông qua `.git/info/exclude`.
+   - Giữ các tệp ghi chú và cấu hình cục bộ nằm ngoài git index thông qua `.git/info/exclude` hoặc `.gitignore`.
    - Tuyệt đối không commit private key RSA (`*.pem`) hay secret credentials.
 
 ---

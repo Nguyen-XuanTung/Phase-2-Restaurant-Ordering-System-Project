@@ -2,8 +2,8 @@
 
 - **Dự án:** ByteMe Restaurant Ordering Backend
 - **Nhánh:** `TungBeng`
-- **Phạm vi:** Kiểm thử đơn vị, kiểm thử kiến trúc (ArchUnit), kiểm thử tích hợp MySQL 8.4 (Testcontainers), kiểm thử đồng thời (`C01`–`C13`), kiểm thử rollback `U2`, kiểm thử bảo mật đăng ký và xử lý ngoại lệ.
-**Lưu ý môi trường:** Toàn bộ bộ kiểm thử Maven (123/123) và kịch bản Docker Compose E2E (211/211 trên cổng cô lập `18081` / `13306`, `cleanup=True`, `fatal=None`) được xác minh sau đợt sửa có mục tiêu trên Windows và Docker MySQL 8.4. Các kết quả `test_reset_database.py` (7/7) và hai bộ benchmark đối chứng Local / Kaggle Cloud (`B0`–`B7`, `N+1`, `B6` conservation) thuộc artifact tại commit `155f971` trước đợt sửa cuối và không chạy lại Kaggle sau đợt sửa này.
+- **Phạm vi:** Kiểm thử đơn vị, kiểm thử kiến trúc (ArchUnit), kiểm thử tích hợp MySQL 8.4 (Testcontainers), kiểm thử đồng thời (`C01` đến `C13`), kiểm thử rollback `U2`, kiểm thử bảo mật đăng ký và xử lý ngoại lệ.
+**Lưu ý môi trường:** Toàn bộ bộ kiểm thử Maven (123/123) và kịch bản Docker Compose E2E (211/211 trên cổng cô lập `18081` / `13306`, `cleanup=True`, `fatal=None`) được xác minh sau đợt sửa có mục tiêu trên Windows và Docker MySQL 8.4. Các kết quả `test_reset_database.py` (7/7) và hai bộ benchmark đối chứng Local / Kaggle Cloud (`B0` đến `B7`, `N+1`, `B6` conservation) thuộc artifact tại commit `155f971` trước đợt sửa cuối và không chạy lại Kaggle sau đợt sửa này.
 
 ---
 
@@ -14,7 +14,7 @@
 | **Toàn bộ Maven Test Suite** | `mvn -B test` | **123/123 PASS** (0 fail, 0 error, 0 skip) | 14 lớp test (Unit, WebMvc, ArchUnit, Testcontainers MySQL 8.4) |
 | **Kiến trúc phân tầng** | `ArchitectureTest` (ArchUnit 1.4.1) | **5/5 PASS** | Xác minh `..service..` không phụ thuộc Web/JPA/JDBC và không gọi `JpaRepository.flush` |
 | **Migration, Guard, CHECK, U2, EXPLAIN** | `DatabaseMigrationAndQueryTests` | **7/7 PASS** | Flyway `V1 -> V2`, `Phase1BaselineValidator`, upgrade `schema.sql`, rollback `U2` khôi phục `fk_orders_user` và migrate lại `V2`, 5 `CHECK`, Two-Stage Fetch <= 3 SQL, `EXPLAIN` |
-| **Đồng thời tích cực (`C01`–`C13`)** | `ConcurrencyCorrectnessTests` | **13/13 PASS** | Chứng minh trên MySQL 8.4 thật; gồm `ADMIN` đọc/mở bán lại món `INACTIVE` (`C12`) và chặn stale metadata/`DELETE` vs `PUT` (`C13`) |
+| **Đồng thời tích cực (`C01` đến `C13`)** | `ConcurrencyCorrectnessTests` | **13/13 PASS** | Chứng minh trên MySQL 8.4 thật; gồm `ADMIN` đọc/mở bán lại món `INACTIVE` (`C12`) và chặn stale metadata/`DELETE` vs `PUT` (`C13`) |
 | **Black-box API trên Docker Compose** | `python -X utf8 scripts/test-endpoints.py` | **211/211 PASS** (`0` fail, `cleanup=True`, `fatal=None`) | Xác minh `ADMIN` đọc và mở bán lại món `INACTIVE`, `DELETE` trả `ETag`, `428` cho cả metadata, `409`, checkout, hủy đơn |
 | **Database Reset Harness** | `python -X utf8 scripts/test_reset_database.py` | **7/7 OK** (mốc `155f971`) | Kiểm tra reset logic `scripts/reset-db.sql` về trạng thái D0 |
 | **Đo SQL N+1 trực tiếp (`GET /api/orders`)** | Artifact `155f971`: `byteme-bench-mysql` / Kaggle MySQL 8.0.46 | **Net `Com_select`/req = 3.00** (`Net Questions`/req = 8.00) | Giảm từ 16 `Questions` (Local) và 7.0 `Com_select` / 12.0 `Questions` (Kaggle P1) |
@@ -29,7 +29,7 @@
 | 1 | `ArchitectureTest` | ArchUnit 1.4.1 | 5 | **5/5** | Ranh giới tầng `controller` -> `service` -> `repository`; cấm `..service..` import Web/JPA/Hibernate/SQL hoặc gọi phương thức `JpaRepository` |
 | 2 | `DatabaseDesignTests` | Testcontainers MySQL 8.4 | 10 | **10/10** | Kiểm chứng thiết kế 7 bảng Pha 1 qua `db/schema.sql` + `db/seed.sql` |
 | 3 | `DatabaseMigrationAndQueryTests` | Testcontainers MySQL 8.4 | 7 | **7/7** | Flyway `V1->V2`, `Phase1BaselineValidator`, upgrade `schema.sql->V2`, rollback `U2` trên DB cô lập và migrate lại `V2`, 5 `CHECK`, Two-Stage Fetch <= 3 SQL, `PersistenceContextSync`, `EXPLAIN` |
-| 4 | `ConcurrencyCorrectnessTests` | Testcontainers MySQL 8.4 | 13 | **13/13** | Xác minh `C01`–`C13` qua HTTP `TestRestTemplate` và Service trên MySQL 8.4 thật |
+| 4 | `ConcurrencyCorrectnessTests` | Testcontainers MySQL 8.4 | 13 | **13/13** | Xác minh `C01` đến `C13` qua HTTP `TestRestTemplate` và Service trên MySQL 8.4 thật |
 | 5 | `FoodServiceTest` | Unit Test (Mockito) | 13 | **13/13** | Logic CRUD món ăn, `getFoodByIdForAdmin`, `428`/`409`/`If-Match`/`expectedVersion` thống nhất cho cả metadata, `deleteFood` hỗ trợ `If-Match`, `decrementStockAtomic` & `incrementStockAtomic` |
 | 6 | `OrderServiceTest` | Unit Test (Mockito) | 11 | **11/11** | Tạo đơn, quy tắc `DINE_IN`/`DELIVERY`, thứ tự trừ/hoàn kho `foodId ASC` trong khi giữ thứ tự `OrderDto.items`, state machine |
 | 7 | `OrderWebTest` | `@WebMvcTest` | 11 | **11/11** | RBAC Order, validation, ánh xạ `GlobalErrors` (`OptimisticLockingFailureException`, `PessimisticLockingFailureException`, `TransactionSystemException` bọc `1213`/`1205` -> `409`, non-concurrency -> `500`), thông điệp trung lập, `X-Correlation-Id` |
@@ -47,9 +47,9 @@
 
 ---
 
-## 3. Kiểm chứng chi tiết lớp đồng thời (`ConcurrencyCorrectnessTests` C01 – C13)
+## 3. Kiểm chứng chi tiết lớp đồng thời (`ConcurrencyCorrectnessTests` C01 đến C13)
 
-Mười ba kịch bản trong [`ConcurrencyCorrectnessTests.java`](../../src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java) dùng `CountDownLatch` đồng bộ xuất phát đồng thời trên MySQL 8.4 thật, đối chứng trực diện với 10 probe `C01`–`C10` của Pha 1 và mở rộng thêm ca `C11`–`C13`:
+Mười ba kịch bản trong [`ConcurrencyCorrectnessTests.java`](../../src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java) dùng `CountDownLatch` đồng bộ xuất phát đồng thời trên MySQL 8.4 thật, đối chứng trực diện với 10 probe `C01` đến `C10` của Pha 1 và mở rộng thêm ca `C11` đến `C13`:
 
 | Kịch bản | Thiết lập thực nghiệm Pha 2 | Pha 1 (`Phase1ConcurrencyProbe`) | Kết quả Pha 2 (`ConcurrencyCorrectnessTests`) | Bất biến được chứng minh |
 | :--- | :--- | :--- | :--- | :--- |
@@ -94,7 +94,7 @@ Thử nghiệm gọi `GET /api/orders?page=0&size=20` lặp 50 request warm (m�
 - **Net `Questions` / request:** **8.00** (bao gồm 3 truy vấn dữ liệu và các câu lệnh giao thức/transaction/connection của HikariCP và MySQL), giảm 50% so với **16 Questions** đo được ở Pha 1.
 
 ### 5.3. Đợt chạy B6 Conservation Audit sau `reset-db.sql`
-*(Lưu ý phân biệt: bảng tổng hợp `all_results.json` ghi nhận lượt B6 nằm trong chuỗi suite B0–B7 với 6,317 requests và 139 đơn `201 Created`; đợt chạy dưới đây là phiên B6 kiểm toán độc lập chạy ngay sau `reset-db.sql` và truy vấn trực tiếp MySQL trước khi B7 xóa lại dữ liệu.)*
+*(Lưu ý phân biệt: bảng tổng hợp `all_results.json` ghi nhận lượt B6 nằm trong chuỗi suite B0 đến B7 với 6,317 requests và 139 đơn `201 Created`; đợt chạy dưới đây là phiên B6 kiểm toán độc lập chạy ngay sau `reset-db.sql` và truy vấn trực tiếp MySQL trước khi B7 xóa lại dữ liệu.)*
 
 Để kiểm chứng bất biến bảo toàn tồn kho trong điều kiện tải tranh chấp cao sau khi đưa DB về trạng thái chuẩn `reset-db.sql`, kịch bản `b6_checkout.js` được chạy với **20 VUs trong 40 giây**, phát sinh tổng cộng **6,325 HTTP requests** (`addToCart` + `POST /api/orders` trên 3 tài khoản khách và 5 món `14..18`):
 - **Phản hồi `POST /api/orders`:**

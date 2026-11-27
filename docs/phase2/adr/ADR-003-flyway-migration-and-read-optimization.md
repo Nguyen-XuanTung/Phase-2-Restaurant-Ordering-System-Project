@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Mã ADR** | `ADR-003` |
 | **Tiêu đề** | Chuyển đổi sang Flyway Migration Có Phiên bản, Triệt tiêu N+1 Query (`GET /api/orders`) và Đánh giá Chỉ mục Thực chứng |
-| **Tác giả / Vai trò** | Principal Software Architect (Subagent A) & Independent Senior Reviewer (Subagent G) |
+| **Tác giả / Vai trò** | Principal Software Architect & Independent Senior Reviewer |
 | **Ngày tạo** | `2026-11-16` |
 | **Trạng thái** | `ACCEPTED` (`OD-05`, `IMP-09`: `ACCEPTED`; `IMP-10`: `ACCEPTED WITH CONDITION`) |
 | **Quyết định liên quan** | `OD-05`, `IMP-09`, `IMP-10` |
@@ -37,32 +37,32 @@
 ## 3. Options Considered (Các phương án xem xét)
 
 ### 3.1. Cho Schema Migration (`OD-05`)
-- **Phương án M1 — Tiếp tục sửa tay `schema.sql` + chạy script `ALTER` thủ công:**
+- **Phương án M1: Tiếp tục sửa tay `schema.sql` + chạy script `ALTER` thủ công:**
   Không theo dõi được lịch sử phiên bản DB, dễ lệch schema giữa local, Docker volume cũ, CI/Testcontainers và Kaggle.
-- **Phương án M2 — Flyway (`flyway-core` + `flyway-mysql`) với `V1` baseline + `V2` Pha 2, giữ nguyên `schema.sql` cho legacy test (Được chọn):**
+- **Phương án M2: Flyway (`flyway-core` + `flyway-mysql`) với `V1` baseline + `V2` Pha 2, giữ nguyên `schema.sql` cho legacy test (Được chọn):**
   Quản lý DDL có phiên bản qua `flyway_schema_history`, tự động hỗ trợ cả DB mới lẫn DB Pha 1 hiện hữu (`baseline-on-migrate: true`, `baseline-version: 1`).
-- **Phương án M3 — Hibernate `ddl-auto: update`:**
+- **Phương án M3: Hibernate `ddl-auto: update`:**
   Không an toàn cho production, không tạo được `CHECK` constraints tường minh hay kiểm soát thứ tự/rollback DDL trên MySQL.
 
 ### 3.2. Cho Triệt tiêu N+1 Query trên `OrderRepository.findPage` (`IMP-09`)
-- **Phương án R1 — `JOIN FETCH o.items` hoặc `@EntityGraph` trực tiếp trên query có `Pageable`:**
+- **Phương án R1: `JOIN FETCH o.items` hoặc `@EntityGraph` trực tiếp trên query có `Pageable`:**
   Hibernate không thể áp dụng `LIMIT/OFFSET` ở mức SQL khi `JOIN FETCH` một collection `@OneToMany` vì số dòng kết quả bị nhân bội bởi các `order_items`. Hibernate sẽ phát cảnh báo **`HHH000104: firstResult/maxResults specified with collection fetch; applying in memory`** và kéo toàn bộ bảng `orders` về JVM để phân trang!
-- **Phương án R2 — Chỉ dùng `@BatchSize` trên `Order.items`:**
+- **Phương án R2: Chỉ dùng `@BatchSize` trên `Order.items`:**
   Giảm được xuống $O(N/B)$ nhưng vẫn phát sinh thêm truy vấn tùy kích thước lô và không đạt trần cứng $O(1) \le 3$ queries trong mọi cấu hình.
-- **Phương án R3 — Two-Stage Fetching đóng gói ngay bên trong `OrderRepository.findPage` (Được chọn):**
+- **Phương án R3: Two-Stage Fetching đóng gói ngay bên trong `OrderRepository.findPage` (Được chọn):**
   Giai đoạn 1 phân trang chỉ lấy danh sách `orderId` (`findPageIds` với `Pageable`); giai đoạn 2 dùng `JOIN FETCH o.items` **không có `Pageable`** theo `WHERE o.id IN :ids` rồi khôi phục đúng thứ tự trang.
 
 ### 3.3. Cho Chỉ mục & Tìm kiếm (`IMP-10`)
-- **Phương án I1 — Tạo ngay chỉ mục trên `foods(name)` hoặc thay query tìm kiếm bằng `FULLTEXT`:**
+- **Phương án I1: Tạo ngay chỉ mục trên `foods(name)` hoặc thay query tìm kiếm bằng `FULLTEXT`:**
   B-tree trên `foods(name)` không giúp ích cho `LOWER(name) LIKE '%keyword%'`; `FULLTEXT` thay đổi ngữ nghĩa khớp chuỗi con tiếng Việt và escape `!`, `%`, `_` (`FoodServiceTest#searchEscapesLikeWildcardsAndRejectsBadKeywords`).
-- **Phương án I2 — Giữ nguyên ngữ nghĩa `searchActive`, đánh giá `EXPLAIN ANALYZE` trên MySQL 8.4 trước khi chốt Composite Indexes (Được chọn với điều kiện):**
+- **Phương án I2: Giữ nguyên ngữ nghĩa `searchActive`, đánh giá `EXPLAIN ANALYZE` trên MySQL 8.4 trước khi chốt Composite Indexes (Được chọn với điều kiện):**
   Đo `EXPLAIN ANALYZE` trên dữ liệu mô phỏng quy mô lớn (D1/D2/D3) cho các chỉ mục lọc trước (`(status, category_id, id)` trên `foods`, `(user_id, status, created_at, id)` trên `orders`) trước khi đưa vào migration chính thức.
 
 ---
 
 ## 4. Trade-off Analysis (Phân tích đánh đổi)
 
-| Hạng mục | Phương án được chọn | Lý do đánh đổi vượt trội |
+| Hạng mục | Phương án được chọn | Lý do đánh đổi và lựa chọn |
 | :--- | :--- | :--- |
 | **Flyway (`OD-05`)** | `M2` (Flyway `V1` + `V2`, tách `seed.sql`, giữ `schema.sql`) | Đảm bảo DB mới chạy `V1 -> V2`, DB Pha 1 cũ baseline ở `1` rồi nâng cấp `V2`, còn `DatabaseDesignTests` dùng `db/schema.sql` vẫn PASS nguyên vẹn. Đánh đổi là phải kiểm soát rủi ro MySQL DDL Implicit Commit bằng script `U2` thủ công và preflight check. |
 | **Read Path (`IMP-09`)** | `R3` (Two-Stage Fetching trong `OrderRepository.findPage`) | Tránh cảnh báo `HHH000104` (phân trang trên RAM của `R1`), giữ nguyên hợp đồng `OrderService.list()` và `OrderPage(content, page, size, totalElements)`, đạt **$\le 3$ SQL queries** (2 queries khi trang rỗng) độc lập với `page size`. Đánh đổi là thêm 1 bước sắp xếp lại `List<Order>` trong Java theo thứ tự `ids` từ Giai đoạn 1 (tối đa 100 phần tử vì `size <= 100`). |
@@ -79,8 +79,8 @@
    - `V1__init_baseline_schema.sql`: Chứa nguyên văn DDL baseline Pha 1 từ `src/main/resources/db/schema.sql` (7 bảng: `users`, `categories`, `foods`, `carts`, `cart_items`, `orders`, `order_items`).
    - `V2__phase2_concurrency_and_constraints.sql`:
      - Bổ sung 3 cột phiên bản:
-       - `foods.version` (`BIGINT NOT NULL DEFAULT 0` — khớp `@Version Long` ở `ADR-002`)
-       - `orders.version` (`BIGINT NOT NULL DEFAULT 0` — khớp `ADR-001`)
+       - `foods.version` (`BIGINT NOT NULL DEFAULT 0`, khớp `@Version Long` ở `ADR-002`)
+       - `orders.version` (`BIGINT NOT NULL DEFAULT 0`, khớp `ADR-001`)
        - `cart_items.version` (`BIGINT NOT NULL DEFAULT 0`)
      - Bổ sung 5 ràng buộc `CHECK`:
        - `chk_foods_stock_quantity`: `CHECK (stock_quantity >= 0)`
@@ -135,10 +135,10 @@
    Chính thức ghi nhận trong kiến trúc rằng chỉ mục B-tree thông thường **không thể** đẩy tốc độ đối chiếu chuỗi con có wildcard đứng đầu (`LOWER(f.name) LIKE '%keyword%'`) hay biểu thức hàm `LOWER(...)` trên `name`/`description`. Không được đưa nhận định sai lệch này vào tài liệu hay báo cáo Pha 2.
 2. **Phạm vi đánh giá thực nghiệm trước khi chốt Index trong `V2`:**
    Chạy `EXPLAIN ANALYZE` trên MySQL 8.4 với tập dữ liệu mở rộng (D1: 100 foods / 1k orders; D2: 1k foods / 10k orders; D3: 10k foods / 100k orders) để kiểm chứng hai nhóm chỉ mục ứng viên:
-   - `foods`: `(status, category_id, id)` — đánh giá mức giảm rows scanned cho `findActive` (lọc category) và khoanh vùng tập ứng viên trước khi đánh giá `LIKE` trong `searchActive`.
-   - `orders`: `(user_id, status, created_at, id)` — đánh giá hiệu quả tránh `Using filesort` / giảm rows examined cho `findPageIds` và `countMatching` của Customer (và kiểm tra thêm đường lọc Queue của Employee theo `status, created_at, id` / `status, order_type, created_at, id`, tránh tạo thừa index trùng tiền tố với `fk_orders_user`).
+   - `foods`: `(status, category_id, id)`: đánh giá mức giảm rows scanned cho `findActive` (lọc category) và khoanh vùng tập ứng viên trước khi đánh giá `LIKE` trong `searchActive`.
+   - `orders`: `(user_id, status, created_at, id)`: đánh giá hiệu quả tránh `Using filesort` / giảm rows examined cho `findPageIds` và `countMatching` của Customer (và kiểm tra thêm đường lọc Queue của Employee theo `status, created_at, id` / `status, order_type, created_at, id`, tránh tạo thừa index trùng tiền tố với `fk_orders_user`).
 3. **Điều kiện chấp nhận (`ACCEPTED WITH CONDITION`):**
-   Chỉ giữ lại trong `V2` những chỉ mục mà `EXPLAIN ANALYZE` chứng minh cải thiện rõ rệt kế hoạch truy vấn trên D1–D3 và không gây suy giảm chi phí ghi đáng kể trên luồng checkout.
+   Chỉ giữ lại trong `V2` những chỉ mục mà `EXPLAIN ANALYZE` chứng minh cải thiện rõ rệt kế hoạch truy vấn trên D1 đến D3 và không gây suy giảm chi phí ghi đáng kể trên luồng checkout.
 
 ---
 
@@ -168,7 +168,7 @@
 
 - **Yêu cầu Pha 2:** `REQ-P0-06` (Database Integrity Migration), `REQ-P0-07` (Order Listing N+1 Optimization), `REQ-P1-01` (Catalog Search & Composite Index).
 - **Bất biến nghiệp vụ:** `INV-01` (`CHECK stock_quantity >= 0` gia cố lớp DB), `INV-08` (Customer vẫn chỉ thấy đơn của mình khi tối ưu `findPage`), `INV-09` (Snapshot `OrderItem` đầy đủ trong `OrderDto`).
-- **Benchmark:** `B4`/`B5` (Order List), `B1`/`B2` (Catalog/Search trên D1–D3).
+- **Benchmark:** `B4`/`B5` (Order List), `B1`/`B2` (Catalog/Search trên D1 đến D3).
 
 ---
 

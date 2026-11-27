@@ -1,6 +1,7 @@
-# Báo Cáo Kỹ Thuật: Kiểm Toán Tranh Chấp Đồng Thời & Bất Biến Nghiệp Vụ Mã Nguồn Pha 1 (P2-02)
+# Báo cáo kỹ thuật: kiểm toán tranh chấp đồng thời & bất biến nghiệp vụ mã nguồn Pha 1 (P2-02)
 
-> **Dự án**: ByteMe — Restaurant Ordering System Backend  
+> **Dự án**: ByteMe: Restaurant Ordering System Backend
+>
 > **Phiên bản baseline**: `510f6415b6af535ceec77213f0b0c7d5082123f7` (Git tag: `p1-frozen-for-phase2`)  
 > **Nhánh phát triển**: `TungBeng`  
 > **Ngày thực hiện**: 12/11/2026  
@@ -9,7 +10,7 @@
 
 ---
 
-## 1. Tóm Tắt Điều Hành (Executive Summary)
+## 1. Tóm tắt điều hành (Executive Summary)
 
 Nhiệm vụ **P2-02** là đợt kiểm toán và thực nghiệm tranh chấp đồng thời (concurrency forensics) quy mô toàn diện trên toàn bộ mã nguồn nghiệp vụ Pha 1 **chưa được chỉnh sửa**. Mục tiêu tối thượng là thu thập bằng chứng thực nghiệm trên cơ sở dữ liệu thật (MySQL 8.4 InnoDB) để trả lời 4 câu hỏi cốt lõi:
 1. *Mã nguồn Pha 1 có thực sự vi phạm các bất biến nghiệp vụ khi có tải đồng thời hay không?*  
@@ -56,7 +57,7 @@ sequenceDiagram
     DB-->>OS: T1: Commit SUCCESS
 ```
 
-### 2.2. Bốn Điểm Mù Concurrency Cốt Lõi Được Phát Hiện Trong Mã Nguồn
+### 2.2. Bốn điểm mù concurrency cốt lõi được phát hiện trong mã nguồn
 
 1. **Hoàn toàn không có Optimistic Locking**:
    - Các Entity cốt lõi (`Food`, `Order`, `CartItem`, `Cart`, `User`) **không có trường `@Version`**. Khi hai giao dịch cùng cập nhật một bản ghi, giao dịch commit sau ghi đè giao dịch commit trước mà không bị chặn lại (Blind Overwrite).
@@ -72,7 +73,7 @@ sequenceDiagram
 
 ---
 
-## 3. Hệ Thống 10 Bất Biến Nghiệp Vụ (Business Invariants)
+## 3. Hệ thống 10 bất biến nghiệp vụ (Business Invariants)
 
 | Mã Bất Biến | Tên Bất Biến | Định Nghĩa Nghiệp Vụ Cốt Lõi | Nguy Cơ Khi Bị Vi Phạm |
 | :--- | :--- | :--- | :--- |
@@ -89,7 +90,7 @@ sequenceDiagram
 
 ---
 
-## 4. Ma Trận Đánh Giá Thực Nghiệm 10 Probe Scenarios (C01 - C10)
+## 4. Ma trận đánh giá thực nghiệm 10 Probe Scenarios (C01 - C10)
 
 Toàn bộ 10 kịch bản được thực thi trong file kiểm thử `src/test/java/org/example/Phase1ConcurrencyProbe.java` chạy trên container MySQL 8.4 cô lập.
 
@@ -108,9 +109,9 @@ Toàn bộ 10 kịch bản được thực thi trong file kiểm thử `src/test
 
 ---
 
-## 5. Bằng Chứng Thực Nghiệm Chi Tiết & Phân Tích Nguyên Nhân Gốc Rễ (RCA)
+## 5. Bằng chứng thực nghiệm chi tiết & phân tích nguyên nhân gốc rễ (RCA)
 
-### 5.1. Probe C01: Bán Vượt Tồn Kho (Overselling) & Deadlock Khóa Ngoại
+### 5.1. Probe C01: bán vượt tồn kho (Overselling) & deadlock khóa ngoại
 * **Bằng chứng thực nghiệm (Logs từ MySQL 8.4 Container)**:
   ```text
   [Part A - Direct ReserveStock (Demand: 6 + 6 = 12, Initial: 10)]
@@ -154,7 +155,7 @@ Toàn bộ 10 kịch bản được thực thi trong file kiểm thử `src/test
   - **C03**: Cả 2 request cancel đều đọc trạng thái `PENDING` trong bộ nhớ và cùng vượt qua điều kiện `if (order.getStatus() != OrderStatus.PENDING)`. Cả 2 đều trả về HTTP 200 SUCCESS (`CANCELLED`). Khi hoàn kho, cả 2 luồng cùng đọc tồn kho 35 và cùng ghi đè 38 $\to$ Tồn kho cuối cùng là 38 (hoàn đúng 3 món), không bị đội lên 41 (Double Refund) nhưng bị Lost Update trên thao tác hoàn kho và trả về kết quả thành công trùng lặp cho cả 2 caller.
   - **C04**: Theo State Machine, khách hàng chỉ được phép hủy đơn khi đơn ở trạng thái `PENDING`. Nếu đơn đã `CONFIRMED`, `cancel()` phải bị từ chối với lỗi `INVALID_ORDER_STATUS`. Tuy nhiên, do race condition giữa `confirm()` và `cancel()`, cả nhân viên và khách hàng đều cùng đọc `PENDING` và cùng nhận được thông báo HTTP 200 SUCCESS. Do luồng cancel commit sau, trạng thái DB cuối cùng bị ghi đè thành CANCELLED, hoàn tồn kho cho khách trong khi nhân viên nhà hàng tưởng rằng đơn đã được xác nhận.
 
-### 5.4. Probe C05: Ghi Đè Tuyệt Đối Của Quản Trị Viên (Admin Blind Overwrite)
+### 5.4. Probe C05: ghi đè tuyệt đối của quản trị viên (Admin Blind Overwrite)
 * **Bằng chứng thực nghiệm**:
   ```text
   C05: Checkout vs Admin Stock Modification:
@@ -192,7 +193,7 @@ Toàn bộ 10 kịch bản được thực thi trong file kiểm thử `src/test
 
 ---
 
-## 6. Đề Xuất Kiến Trúc Khắc Phục Cho Pha 2 (Architectural Recommendations)
+## 6. Đề xuất kiến trúc khắc phục cho Pha 2 (Architectural Recommendations)
 
 Dựa trên kết quả thực nghiệm, nhóm kiến trúc đề xuất giải pháp đa tầng (Defense in Depth) cho các pha tiếp theo:
 

@@ -9,7 +9,7 @@
 ## 1. Kiến trúc, mã nguồn & vệ sinh code
 
 - [x] Bảo toàn ranh giới kiến trúc phân tầng `Package-by-Layer`: `ArchitectureTest` (**5/5 PASS**, ArchUnit 1.4.1).
-- [x] Giữ nguyên hợp đồng 18 API (`UC01`–`UC18`) và cập nhật [`src/main/resources/static/openapi.yaml`](../../src/main/resources/static/openapi.yaml), gồm quyền `ADMIN` đọc món `INACTIVE`, precondition thống nhất cho `PUT /api/foods/{id}`, `ETag`/`If-Match` cho `DELETE /api/foods/{id}`, rate limit đăng ký và giới hạn kích thước body Auth (`413`).
+- [x] Giữ nguyên hợp đồng 18 API (`UC01` đến `UC18`) và cập nhật [`src/main/resources/static/openapi.yaml`](../../src/main/resources/static/openapi.yaml), gồm quyền `ADMIN` đọc món `INACTIVE`, precondition thống nhất cho `PUT /api/foods/{id}`, `ETag`/`If-Match` cho `DELETE /api/foods/{id}`, rate limit đăng ký và giới hạn kích thước body Auth (`413`).
 - [x] Khóa neo `users` (`UserRepository.lockIdForUpdate`), atomic stock SQL + `@Version`, `PersistenceContextSync.refreshIfManaged`, thứ tự `foodId ASC`, conditional order transition (`OrderRepositoryImpl` + `OrderDto.withTransition`).
 - [x] Two-Stage Fetching trên `OrderRepository.findPage` ($O(1) \le 3$ truy vấn SQL, 0 cảnh báo `HHH000104`), chỉ mục composite & 5 ràng buộc `CHECK` trong `V2`.
 - [x] Chuẩn hóa `GlobalErrors`, `MySqlAccountRepository`, `AuthJsonAdvice` và `LoginRateLimiter`/`LoginIpFilter`: phân biệt mã lỗi SQL `22xxx` (`400`), `UNIQUE`/`FK`/`CHECK 3819` (`409`), `1213`/`1205` (`409`), lỗi nội bộ (`500`), giới hạn body `16384` byte (`413`), rate limit đăng ký độc lập (`30/900s`, `429` kèm `Retry-After`) và gắn `X-Correlation-Id`.
@@ -25,10 +25,10 @@
 
 ## 3. Kiểm thử tự động & Docker Compose End-to-End
 
-- [x] **Maven Test Suite (`mvn -B test`):** **123/123 PASS** trên **14** test classes (0 failures, 0 errors, 0 skipped), gồm `ConcurrencyCorrectnessTests` `C01`–`C13` (**13/13**), `DatabaseMigrationAndQueryTests` (**7/7**), `OrderIntegrationTest` (**14/14**), `AuthIntegrationTest` (**10/10**), `DatabaseDesignTests` (**10/10**), `ArchitectureTest` (**5/5**).
-- [x] **Packaging (`mvn -B -DskipTests package`):** Đóng gói lại `target/application.jar` sau đợt sửa cuối (`SHA-256 = 64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`).
+- [x] **Maven Test Suite (`mvn -B test`):** **123/123 PASS** trên **14** test classes (0 failures, 0 errors, 0 skipped), gồm `ConcurrencyCorrectnessTests` `C01` đến `C13` (**13/13**), `DatabaseMigrationAndQueryTests` (**7/7**), `OrderIntegrationTest` (**14/14**), `AuthIntegrationTest` (**10/10**), `DatabaseDesignTests` (**10/10**), `ArchitectureTest` (**5/5**).
+- [x] **Packaging (`mvn -B -DskipTests package`):** Đóng gói `target/application.jar` thành công (mốc commit `c3f7ec2` có `SHA-256 = 64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`; bản đóng gói sau đợt làm sạch mã nguồn và gỡ phụ thuộc `jjwt` dư thừa có `SHA-256 = 99954A7166DA922303AF8730F484C5B10D2191BE5646B3185FD5CE516B9507CE`).
 - [x] **Docker Compose E2E (`scripts/test-endpoints.py`):** **211/211 PASS** trên stack cô lập `18081` / `13306` (`failed = 0`, `cleanupVerified = True`, `fatal = None`), kiểm tra đầy đủ quyền đọc `INACTIVE` của `ADMIN`, `PUT` metadata bắt precondition và `DELETE` trả `ETag`.
-- [x] **Reset Harness (`scripts/test_reset_database.py`):** **7/7 OK** ở mốc `155f971`.
+- [x] **Reset Harness (`scripts/test_reset_database.py`):** **7/7 OK** (kiểm chứng các chốt an toàn của `scripts/reset-database.py`).
 
 ## 4. Kaggle Cloud Benchmark đối chứng (artifact `155f971`, không chạy lại sau đợt sửa cuối)
 
@@ -40,4 +40,4 @@
 
 - [x] Đồng bộ [`README.md`](../../README.md), [`openapi.yaml`](../../src/main/resources/static/openapi.yaml), ADR và báo cáo Pha 2 trong phạm vi đợt sửa có mục tiêu.
 - [x] Quét bảo mật: không có JWT token thật, khóa RSA `.pem`, mật khẩu DB hay thông tin nhạy cảm rò rỉ trong tài liệu hoặc mã nguồn.
-- [x] Vệ sinh kho mã nguồn trước bàn giao: loại trừ `.agents/`, `.ai-local/`, `.local/`, `kaggle/dataset/`, `*.jar`, `target/`, `__pycache__/` khỏi phạm vi commit.
+- [x] Vệ sinh kho mã nguồn trước bàn giao: loại trừ các thư mục ghi chú cục bộ không theo dõi, `.local/`, `kaggle/dataset/`, `*.jar`, `target/`, `__pycache__/` khỏi phạm vi commit.

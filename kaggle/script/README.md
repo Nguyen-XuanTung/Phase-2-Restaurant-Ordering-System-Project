@@ -66,5 +66,5 @@ Script thực hiện các thao tác:
 
 Notebook tự động thực hiện kiểm tra `SHA256SUMS.txt`, sinh khóa RSA 2048-bit tạm thời (xóa trong khối `finally`), chạy tuần tự Pha 1 rồi Pha 2 qua toàn bộ bộ kịch bản:
 - Đo N+1 SQL trên `GET /api/orders` (20 warm requests) và xác minh phân trang `b5_pagination_audit`.
-- Thực thi `B0`–`B7` với thống kê đầy đủ `p(90)`, `p(95)`, `p(99)`, `max`, kết hợp audit khóa InnoDB (`Innodb_row_lock_*`) và kiểm toán bảo toàn tồn kho món `14..18` sau `B6`.
+- Thực thi `B0` đến `B7` với thống kê đầy đủ `p(90)`, `p(95)`, `p(99)`, `max`, kết hợp audit khóa InnoDB (`Innodb_row_lock_*`) và kiểm toán bảo toàn tồn kho món `14..18` sau `B6`.
 - Xóa token JWT khỏi JSON xuất ra và lưu vào `/kaggle/working/kaggle_benchmark_summary.json`, `kaggle_comparison.csv`, `kaggle_environment_manifest.json` cùng các file k6 thô.

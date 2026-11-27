@@ -1,8 +1,8 @@
-# ByteMe Phase 2 — Báo Cáo Đo Lường Hiệu Năng Cơ Sở (Baseline Performance Benchmark & Root-Cause Profiling)
+# ByteMe Phase 2: Báo cáo đo lường hiệu năng cơ sở (Baseline Performance Benchmark & Root-Cause Profiling)
 
 ## I. TỔNG QUAN VÀ MỤC ĐÍCH NGHIÊN CỨU
 
-Báo cáo này trình bày kết quả thực nghiệm toàn diện của **Nhiệm vụ P2-03: Baseline Performance Benchmark & Root-Cause Profiling** cho hệ thống ByteMe — Restaurant Ordering System Backend.
+Báo cáo này trình bày kết quả thực nghiệm toàn diện của **Nhiệm vụ P2-03: Baseline Performance Benchmark & Root-Cause Profiling** cho hệ thống ByteMe: Restaurant Ordering System Backend.
 
 Toàn bộ các thử nghiệm được thực hiện trên mã nguồn **Pha 1 đóng băng nguyên bản**, không chỉnh sửa bất kỳ dòng mã production nào (`src/main/java`), không thêm caching, không áp dụng index tối ưu mới và không thay đổi cấu trúc schema.
 
@@ -25,7 +25,7 @@ Toàn bộ các thử nghiệm được thực hiện trên mã nguồn **Pha 1 
 | :--- | :--- | :--- |
 | **Hệ điều hành** | Windows 11 Enterprise (amd64) | Ubuntu 22.04 LTS (x86_64 Container) |
 | **Vi xử lý (CPU)** | Đa nhân vật lý tốc độ cao (Host OS) | 4 vCPU chia sẻ (Kaggle Standard) |
-| **Bộ nhớ RAM** | 16–32 GB Physical RAM | 30 GB Container Memory |
+| **Bộ nhớ RAM** | 16 đến 32 GB Physical RAM | 30 GB Container Memory |
 | **Java Runtime** | Oracle JDK 21.0.10 LTS (64-Bit Server VM) | OpenJDK 21.0.x headless |
 | **JVM Memory Flag** | `-Xms1g -Xmx2g` | `-Xms2g -Xmx6g` |
 | **Cơ sở dữ liệu** | MySQL 8.4.13 LTS (Docker Container `byteme-bench-mysql`) | MySQL 8.0/8.4 (Dịch vụ Host `service mysql start`) |
@@ -108,7 +108,7 @@ Toàn bộ 8 kịch bản đã được thực thi tự động, thu thập và 
   - Trong kịch bản B5 (44,522 HTTP requests), hệ thống đã tạo ra tổng cộng **712,352 truy vấn SQL** trong 60 giây (~11,800 SQL queries/giây) gửi đến MySQL!
 - **Giải pháp Pha 2 đề xuất**: Bổ sung `@EntityGraph(attributePaths = {"items"})` hoặc sử dụng `JOIN FETCH o.items` trong `OrderRepository`, kết hợp DTO projection để kéo toàn bộ dữ liệu trong đúng **1 câu truy vấn duy nhất**.
 
-### 3. Thắt Cổ Chai 3: Quét Bảng Toàn Diện (Full Table Scan) khi Tìm Kiếm Món Ăn
+### 3. Thắt cổ chai 3: quét bảng toàn diện (Full Table Scan) khi tìm kiếm món ăn
 - **Vị trí**: `FoodRepository.searchActive()`
   ```sql
   select f from Food f
@@ -129,7 +129,7 @@ Toàn bộ 8 kịch bản đã được thực thi tự động, thu thập và 
   - `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE = 50`
 - **Hệ quả**: Khi có 200 requests đồng thời cần tương tác cơ sở dữ liệu (ví dụ: N+1 query trên đơn hàng hoặc checkout), 150 requests còn lại bị block trong hàng đợi `HikariPool-1` chờ cấp phát connection. Nếu thời gian giữ connection lâu, ứng dụng sẽ xuất hiện lỗi `ConnectionTimeoutException` (30 giây).
 
-### 5. Thắt Cổ Chai 5: Tranh chấp Khóa và Nguy cơ Deadlock khi Đặt Hàng Đồng Thời (Kịch bản B6)
+### 5. Thắt cổ chai 5: tranh chấp khóa và nguy cơ deadlock khi đặt hàng đồng thời (Kịch bản B6)
 - **Bằng chứng Thực nghiệm**:
   - Trong kịch bản B6 với 20 VUs checkout đồng thời, k6 ghi nhận **162 đơn hàng thành công**, **1 trường hợp Deadlock InnoDB (HTTP 500)** và **3,174 lỗi 400 EMPTY_CART**.
   - **Phân tích cơ chế**:
@@ -141,7 +141,7 @@ Toàn bộ 8 kịch bản đã được thực thi tự động, thu thập và 
 ## VI. KHUYẾN NGHỊ LỘ TRÌNH TỐI ƯU HÓA KIẾN TRÚC PHA 2
 
 1. **Giai đoạn P2-04 (Persistence & Query Optimization)**:
-   - Khắc phục triệt để N+1 query trên `OrderRepository` bằng `EntityGraph` hoặc projection query, giảm số lượng query từ 16–22 xuống còn 1.
+   - Khắc phục triệt để N+1 query trên `OrderRepository` bằng `EntityGraph` hoặc projection query, giảm số lượng query từ 16 đến 22 xuống còn 1.
    - Thêm composite index `(status, category_id, id)` và đánh giá Full-Text index cho `foods`.
 2. **Giai đoạn P2-05 (Concurrency & Transaction Hardening)**:
    - Sửa lỗi Deadlock 1213 bằng cách sắp xếp thứ tự khóa tài nguyên (`ORDER BY food_id ASC` khi khóa kho).

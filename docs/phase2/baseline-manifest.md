@@ -1,4 +1,4 @@
-# ByteMe Phase 2 — Baseline Manifest
+# ByteMe Phase 2: Baseline Manifest
 
 **Mã tài liệu:** `MAN-P2-00-BASELINE`  
 **Ngày lập:** 11/11/2026  
@@ -62,7 +62,7 @@ Tất cả các checksum được tính toán bằng thuật toán SHA-256 từ 
 ### 4.2. Giới hạn của kết quả lịch sử (99.48 RPS)
 - Workload lịch sử (kịch bản B0 Legacy): chỉ có 4 requests/iteration (3 GET + 1 POST login) + `sleep(0.1s)`. **Hoàn toàn không có thao tác ghi hoặc đặt hàng (checkout) nào.**
 - Không lưu kèm metrics tiêu thụ CPU, JFR JVM profiling, GC pauses, trạng thái kết nối HikariCP hay MySQL lock waits.
-- **Quy tắc nghiệm thu:** Số liệu 99.48 RPS lịch sử **không được coi là baseline chính thức để so sánh cải tiến hiệu năng Pha 2**. Baseline chính thức của Pha 2 bắt buộc phải được đo đạc lại trên commit `510f6415...` với các bộ workload chuẩn hóa B0–B7 tại task `P2-03`.
+- **Quy tắc nghiệm thu:** Số liệu 99.48 RPS lịch sử **không được coi là baseline chính thức để so sánh cải tiến hiệu năng Pha 2**. Baseline chính thức của Pha 2 bắt buộc phải được đo đạc lại trên commit `510f6415...` với các bộ workload chuẩn hóa B0 đến B7 tại task `P2-03`.
 
 ---
 
@@ -79,7 +79,7 @@ cmd.exe /c "set ""MAVEN_BASEDIR=."" && set ""JAVA_HOME=C:\Program Files\Java\jdk
 cmd.exe /c "set ""MAVEN_BASEDIR=."" && set ""JAVA_HOME=C:\Program Files\Java\jdk-21.0.10"" && .\mvnw.cmd test -Dtest=ArchitectureTest,AdaptersTest,FoodServiceTest,OrderServiceTest,RateLimiterTest,AuthWebAndServiceTest,FoodCartSecurityTest,LoginIpFilterTest,OrderWebTest"
 ```
 
-### 5.3. Lệnh Kiểm thử Toàn bộ Tích hợp (Yêu cầu Docker Engine hoạt động)
+### 5.3. Lệnh kiểm thử toàn bộ tích hợp (yêu cầu Docker Engine hoạt động)
 ```powershell
 cmd.exe /c "set ""MAVEN_BASEDIR=."" && set ""JAVA_HOME=C:\Program Files\Java\jdk-21.0.10"" && .\mvnw.cmd test"
 ```
@@ -88,9 +88,9 @@ cmd.exe /c "set ""MAVEN_BASEDIR=."" && set ""JAVA_HOME=C:\Program Files\Java\jdk
 
 ## 6. Trạng thái Xác minh Thực tế (Verification Status at Freeze)
 
-- **Mã nguồn (Compilation):** **VERIFIED_BY_BUILD** — 69 source files biên dịch thành công 100% với JDK 21.
-- **Kiểm thử Kiến trúc (ArchitectureTest):** **VERIFIED_BY_TEST** — 5/5 ArchUnit rules PASS.
-- **Kiểm thử Đơn vị & Web API (Unit & WebMvc):** **VERIFIED_BY_TEST** — 53/53 tests PASS (gồm FoodServiceTest, OrderServiceTest, RateLimiterTest, AdaptersTest, LoginIpFilterTest, AuthWebAndServiceTest, FoodCartSecurityTest, OrderWebTest).
+- **Mã nguồn (Compilation):** **VERIFIED_BY_BUILD**: 69 source files biên dịch thành công 100% với JDK 21.
+- **Kiểm thử Kiến trúc (ArchitectureTest):** **VERIFIED_BY_TEST**: 5/5 ArchUnit rules PASS.
+- **Kiểm thử Đơn vị & Web API (Unit & WebMvc):** **VERIFIED_BY_TEST**: 53/53 tests PASS (gồm FoodServiceTest, OrderServiceTest, RateLimiterTest, AdaptersTest, LoginIpFilterTest, AuthWebAndServiceTest, FoodCartSecurityTest, OrderWebTest).
 - **Tổng số tests PASS không cần Docker:** **58/58 tests PASS (0 failures, 0 errors)**.
 - **Kiểm thử Tích hợp CSDL thật (Integration Tests với Testcontainers):** **ENVIRONMENT_BLOCKED** (3 test classes: `OrderIntegrationTest`, `AuthIntegrationTest`, `DatabaseDesignTests` chưa thực thi được do Docker Desktop daemon chưa được bật trên máy Windows).
 - **Mã nguồn nghiệp vụ:** Giữ nguyên trạng 100% không chỉnh sửa logic Pha 1.

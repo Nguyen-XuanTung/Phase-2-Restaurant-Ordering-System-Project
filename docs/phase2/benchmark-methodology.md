@@ -1,4 +1,4 @@
-# ByteMe Phase 2 — Benchmark Methodology & Performance Evaluation Standard
+# ByteMe Phase 2: Benchmark Methodology & Performance Evaluation Standard
 
 ## 1. Mục đích và Phạm vi
 
@@ -11,7 +11,7 @@ Mọi thử nghiệm phải tuân thủ nghiêm ngặt nguyên tắc:
 
 ---
 
-## 2. Kiến trúc Hệ thống Kiểm thử (System Under Test - SUT)
+## 2. Kiến trúc hệ thống kiểm thử (System Under Test - SUT)
 
 ### 2.1. Thành phần kiến trúc
 
@@ -46,7 +46,7 @@ Mọi thử nghiệm phải tuân thủ nghiêm ngặt nguyên tắc:
 | :--- | :--- | :--- |
 | **Hệ điều hành** | Windows 11 Enterprise AMD64 | Ubuntu 22.04 LTS x86_64 Container |
 | **CPU Allocation** | Host CPU đa nhân vật lý | 4 vCPU chia sẻ (Kaggle Standard) |
-| **RAM Allocation** | 16–32 GB Host RAM | 30 GB Container RAM |
+| **RAM Allocation** | 16 đến 32 GB Host RAM | 30 GB Container RAM |
 | **MySQL Deployment** | Docker Desktop (Container `byteme-bench-mysql`) | Dịch vụ nội bộ `service mysql start` (không Docker) |
 | **Java Runtime** | Oracle JDK 21.0.10 LTS | OpenJDK 21 headless |
 | **Cạnh tranh tài nguyên** | Phân tách tốt giữa Docker VM và tiến trình k6 | Cả 3 tiến trình (MySQL, JVM, k6) tranh chấp 4 vCPUs |
@@ -56,7 +56,7 @@ Mọi thử nghiệm phải tuân thủ nghiêm ngặt nguyên tắc:
 
 ---
 
-## 3. Ma trận Kịch bản Đo lường (Benchmark Suite Matrix: B0 – B7)
+## 3. Ma trận kịch bản đo lường (Benchmark Suite Matrix: B0 đến B7)
 
 Bộ công cụ kiểm thử được chuẩn hóa thành 8 kịch bản chuyên biệt:
 
@@ -102,7 +102,7 @@ Bộ công cụ kiểm thử được chuẩn hóa thành 8 kịch bản chuyên
 
 ---
 
-## 4. Chu kỳ Kiểm thử & Quy trình Reset Trạng thái
+## 4. Chu kỳ kiểm thử & quy trình reset trạng thái
 
 Mỗi kịch bản kiểm thử tuân theo chu kỳ 4 bước nghiêm ngặt:
 
@@ -116,7 +116,7 @@ Mỗi kịch bản kiểm thử tuân theo chu kỳ 4 bước nghiêm ngặt:
    - Nạp lại 100% dữ liệu mẫu D0 chuẩn từ `seed.sql`.
    - Xác minh 7 bất biến số lượng bản ghi và 8 bất biến tổng tiền đơn hàng.
 2. **Warm-up**:
-   Trước các bài test đo lường chính thức, k6 thực hiện ramp-up ngắn (5–10s) để JIT Compiler (Tier 4 C2 Compiler) biên dịch mã bytecode sang native machine code và đưa các pool (HikariCP, Tomcat threads) vào trạng thái active.
+   Trước các bài test đo lường chính thức, k6 thực hiện ramp-up ngắn (5 đến 10s) để JIT Compiler (Tier 4 C2 Compiler) biên dịch mã bytecode sang native machine code và đưa các pool (HikariCP, Tomcat threads) vào trạng thái active.
 3. **Measurement Window**:
    Thu thập chi tiết qua engine của k6 (`--summary-export`) ghi nhận toàn bộ histogram độ trễ (avg, p50, p90, p95, p99, max), throughput (req/s), và tỷ lệ lỗi (`http_req_failed`).
 4. **Metric Extraction & Audit**:

@@ -1,15 +1,15 @@
-# Báo cáo triển khai kỹ thuật Pha 2 — Hệ thống đặt đồ ăn ByteMe
+# Báo cáo triển khai kỹ thuật Pha 2: Hệ thống đặt đồ ăn ByteMe
 
-- **Dự án:** ByteMe — Restaurant Ordering Backend
+- **Dự án:** ByteMe: Restaurant Ordering Backend
 - **Nhánh làm việc:** `TungBeng` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
 - **Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4 (InnoDB `REPEATABLE READ`), Spring Data JPA / Hibernate 6, Flyway
 **Trạng thái:** Hoàn tất triển khai, tinh chỉnh clean-code và xác minh đầy đủ cả môi trường cục bộ lẫn đối chứng **Kaggle Cloud CPU (`DONE`)** tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md).
 
 ---
 
-## 1. Tổng quan tiến trình triển khai (Gate G0 – G4)
+## 1. Tổng quan tiến trình triển khai (Gate G0 đến G4)
 
-Giai đoạn 2 của dự án ByteMe tập trung xử lý các lỗ hổng toàn vẹn dữ liệu khi chạy đồng thời (concurrency anomalies), quản trị nâng cấp lược đồ cơ sở dữ liệu (versioned schema migration), tối ưu hóa truy vấn đọc `N+1` và chuẩn hóa hợp đồng lỗi/truy vết API mà **không làm phá vỡ ranh giới kiến trúc phân tầng (`Package-by-Layer`)** hay 18 endpoint UC01–UC18 đã thiết lập từ Pha 1.
+Giai đoạn 2 của dự án ByteMe tập trung xử lý các lỗ hổng toàn vẹn dữ liệu khi chạy đồng thời (concurrency anomalies), quản trị nâng cấp lược đồ cơ sở dữ liệu (versioned schema migration), tối ưu hóa truy vấn đọc `N+1` và chuẩn hóa hợp đồng lỗi/truy vết API mà **không làm phá vỡ ranh giới kiến trúc phân tầng (`Package-by-Layer`)** hay 18 endpoint UC01 đến UC18 đã thiết lập từ Pha 1.
 
 | Cổng (Gate) | Mục tiêu & Quyết định kiến trúc | Tài liệu / Thành phần chính | Trạng thái |
 | :--- | :--- | :--- | :--- |
@@ -17,7 +17,7 @@ Giai đoạn 2 của dự án ByteMe tập trung xử lý các lỗ hổng toàn
 | **G1 (Schema & Flyway)** | Bổ sung `flyway-core`/`flyway-mysql`, `Phase1BaselineValidator`, `ddl-auto: validate`, `V1` baseline, `V2` cột `version`, `CHECK`, composite index và `U2` rollback thủ công | `Phase1BaselineValidator`, [`V1`](../../src/main/resources/db/migration/V1__init_baseline_schema.sql), [`V2`](../../src/main/resources/db/migration/V2__phase2_concurrency_and_constraints.sql), [`U2`](migrations/U2__phase2_rollback_manual.sql) | Hoàn thành |
 | **G2 (Concurrency P0)** | Khóa neo `users`, Atomic SQL tồn kho, `foodId ASC`, Conditional Order Transition (`OrderDto.withTransition`), `ETag`/`If-Match`/`428`/`409`, `GlobalErrors` | `FoodRepositoryImpl`, `OrderRepositoryImpl`, `PersistenceContextSync`, `UserRepository`, `CartService`, `OrderService`, `FoodService`, `FoodController`, `GlobalErrors` | Hoàn thành |
 | **G3 (Read Path & Observability)** | Two-Stage Fetching (`OrderRepository.findPage`), kiểm chứng `EXPLAIN` MySQL 8.4, `CorrelationIdFilter` | `OrderRepository`, `CorrelationIdFilter`, `DatabaseMigrationAndQueryTests` | Hoàn thành |
-| **G4 (Verification & Bench)** | 123/123 Maven tests (`C01`–`C13`, 7/7 Migration/Query/Rollback), xác minh rollback `U2` trên MySQL 8.4; các số liệu Local & Kaggle `B0`–`B7` thuộc artifact mốc `155f971` | `ConcurrencyCorrectnessTests`, `DatabaseMigrationAndQueryTests`, [`benchmarks-local/all_results.json`](benchmarks-local/all_results.json), [`kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) | Hoàn thành (benchmark thuộc artifact `155f971`) |
+| **G4 (Verification & Bench)** | 123/123 Maven tests (`C01` đến `C13`, 7/7 Migration/Query/Rollback), xác minh rollback `U2` trên MySQL 8.4; các số liệu Local & Kaggle `B0` đến `B7` thuộc artifact mốc `155f971` | `ConcurrencyCorrectnessTests`, `DatabaseMigrationAndQueryTests`, [`benchmarks-local/all_results.json`](benchmarks-local/all_results.json), [`kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) | Hoàn thành (benchmark thuộc artifact `155f971`) |
 
 ---
 
@@ -64,7 +64,7 @@ Tệp `src/main/resources/db/schema.sql` của Pha 1 được **giữ nguyên** 
 ## 3. Giao thức đồng thời, khóa dữ liệu và toàn vẹn giao dịch (`ADR-001`)
 
 ### 3.1. Cập nhật tồn kho nguyên tử (`FoodRepositoryImpl`) & đồng bộ L1 cache (`PersistenceContextSync`)
-Trong Pha 1, `FoodService.reserveStock()` đọc `Food` qua `findById`, kiểm tra `stockQuantity >= quantity` trong JVM rồi trừ trên entity — tạo lỗ hổng overselling/lost update (`C01`) và kích hoạt MySQL Deadlock `1213` khi Hibernate flush `UPDATE foods` sau bước `INSERT order_items` (nâng cấp từ FK S-Lock lên X-Lock).
+Trong Pha 1, `FoodService.reserveStock()` đọc `Food` qua `findById`, kiểm tra `stockQuantity >= quantity` trong JVM rồi trừ trên entity, tạo lỗ hổng overselling/lost update (`C01`) và kích hoạt MySQL Deadlock `1213` khi Hibernate flush `UPDATE foods` sau bước `INSERT order_items` (nâng cấp từ FK S-Lock lên X-Lock).
 
 Ở Pha 2:
 - Thực thể `Food`, `Order`, `CartItem` được bổ sung trường `@Version private Long version;`.
@@ -95,14 +95,14 @@ Trong Pha 1, `FoodService.reserveStock()` đọc `Food` qua `findById`, kiểm t
 Để xử lý đồng thời các bất thường liên quan đến giỏ hàng trên cùng một tài khoản (`C10` lost update khi `addToCart`, race condition `uq_carts_user` khi tạo giỏ lần đầu, `C02` double checkout và `C06` sửa giỏ song song checkout):
 - `UserRepository` cung cấp `lockIdForUpdate(@Param("id") Long id)` sử dụng `@Lock(LockModeType.PESSIMISTIC_WRITE)` (`SELECT u.id FROM users u WHERE u.id = :id FOR UPDATE`).
 - `CartService.lockUser(userId)` được gọi **là câu lệnh SQL đầu tiên** ngay khi mở transaction trong `addToCart`, `updateCartItem`, `removeCartItem`, `getItemsForCheckout` (bỏ `readOnly = true` để chạy trong RW transaction của `OrderService.create`) và `clearCart`.
-- **Ý nghĩa dưới MySQL InnoDB `REPEATABLE READ`:** InnoDB thiết lập snapshot đọc nhất quán (consistent read snapshot) tại câu `SELECT` non-locking đầu tiên của transaction. Nhờ việc gọi `lockIdForUpdate(userId)` *trước* mọi truy vấn `SELECT` lên `carts`/`cart_items`, giao dịch đến sau phải chờ giao dịch trước nhả khóa dòng `users` trước khi thiết lập snapshot của chính mình — loại bỏ hiện tượng đọc dữ liệu cũ từ snapshot quá khứ. Đồng thời, do bảng `carts` và `orders` đều có khóa ngoại tham chiếu `users(id)`, việc nắm X-Lock trên `users(userId)` ngay từ đầu bao hàm luôn S-Lock kiểm tra khóa ngoại khi `INSERT INTO carts`/`orders`.
+- **Ý nghĩa dưới MySQL InnoDB `REPEATABLE READ`:** InnoDB thiết lập snapshot đọc nhất quán (consistent read snapshot) tại câu `SELECT` non-locking đầu tiên của transaction. Nhờ việc gọi `lockIdForUpdate(userId)` *trước* mọi truy vấn `SELECT` lên `carts`/`cart_items`, giao dịch đến sau phải chờ giao dịch trước nhả khóa dòng `users` trước khi thiết lập snapshot của chính mình, qua đó loại bỏ hiện tượng đọc dữ liệu cũ từ snapshot quá khứ. Đồng thời, do bảng `carts` và `orders` đều có khóa ngoại tham chiếu `users(id)`, việc nắm X-Lock trên `users(userId)` ngay từ đầu bao hàm luôn S-Lock kiểm tra khóa ngoại khi `INSERT INTO carts`/`orders`.
 - **Global Lock-Order DAG (Đồ thị khóa có hướng không chu trình):**
   $$\text{users (by userId)} \longrightarrow \text{orders (existing orderId)} \longrightarrow \text{foods (by foodId ASC)} \longrightarrow \text{orders / order\_items (new insert)}$$
   Mỗi luồng nghiệp vụ chỉ đi theo một chiều trên đồ thị:
   - Thao tác giỏ hàng: `users(userId) -> carts / cart_items`.
   - Checkout (`OrderService.create`): `users(userId) -> foods (foodId ASC) -> orders / order_items (insert) -> cart_items (delete)`.
   - Hủy đơn (`OrderService.cancel` / `updateStatus` sang `CANCELLED`): `orders(orderId) -> foods (foodId ASC)`.
-  Không có luồng nào giữ khóa `orders` hay `foods` rồi mới quay lại xin khóa `users`, nhờ đó ngăn ngừa chu trình khóa AB–BA trên đa tài nguyên.
+  Không có luồng nào giữ khóa `orders` hay `foods` rồi mới quay lại xin khóa `users`, nhờ đó ngăn ngừa chu trình khóa AB-BA trên đa tài nguyên.
 
 ### 3.3. Thứ tự `foodId ASC` và conditional order state transition (`OD-04`)
 - **Trong `OrderService.create()`:** Danh sách `cart` (kiểu `LinkedHashMap` giữ thứ tự thêm vào giỏ) được sắp xếp theo khóa `foodId ASC` khi gọi `foodService.reserveStock(entry.getKey(), entry.getValue())` để tránh deadlock đảo thứ tự món (`C07`). Tuy nhiên, khi dựng `OrderItem` và `OrderDto.items`, `OrderService` vẫn duyệt lại `cart` theo thứ tự chèn ban đầu để giữ nguyên hành vi trình bày DTO của Pha 1.

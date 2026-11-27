@@ -2,13 +2,13 @@
 
 - **Dự án:** ByteMe Restaurant Ordering Backend
 - **Nhánh làm việc:** `TungBeng` (trên nền baseline Pha 1 `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
-- **Trạng thái phát hành:** Hoàn tất đợt sửa có mục tiêu cho quản trị món ăn, bảo mật đăng ký, ánh xạ ngoại lệ DB và sửa rollback `U2` (`123/123` Maven tests, `211/211` Docker Compose E2E, `target/application.jar` SHA-256 `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`). Số liệu Kaggle thuộc artifact `155f971` cũ và không chạy lại trên bản đóng gói mới.
+- **Trạng thái phát hành:** Hoàn tất đợt sửa có mục tiêu tại commit `c3f7ec2` cho quản trị món ăn, bảo mật đăng ký, ánh xạ ngoại lệ DB và sửa rollback `U2` (`123/123` Maven tests, `211/211` Docker Compose E2E; bản đóng gói tại mốc `c3f7ec2` có SHA-256 `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`), tiếp nối bởi đợt tinh chỉnh clean code và biên tập tài liệu hiện hành. Số liệu Kaggle thuộc artifact `155f971` cũ và không chạy lại trên các bản đóng gói mới.
 
 ---
 
 ## 1. Tóm tắt thay đổi kỹ thuật Pha 2
 
-Giai đoạn 2 giữ nguyên 18 endpoint (`UC01`–`UC18`) và kiến trúc phân tầng của Pha 1, đồng thời giải quyết các lỗ hổng đồng thời, quản trị nâng cấp CSDL, bảo mật đăng ký và truy vấn đọc:
+Giai đoạn 2 giữ nguyên 18 endpoint (`UC01` đến `UC18`) và kiến trúc phân tầng của Pha 1, đồng thời giải quyết các lỗ hổng đồng thời, quản trị nâng cấp CSDL, bảo mật đăng ký và truy vấn đọc:
 
 1. **Kiểm soát đồng thời & Đồ thị khóa không chu trình (`ADR-001`):**
    - **Khóa neo người dùng (`User Row Lock Anchor`):** `UserRepository.lockIdForUpdate` (`SELECT ... FOR UPDATE` trên `users`) chạy đầu giao dịch ghi trong `CartService` và `OrderService.create()`, tuần tự hóa các thao tác cùng tài khoản dưới `REPEATABLE READ` và ngăn trùng `uq_carts_user` khi tạo giỏ lần đầu.
@@ -33,12 +33,12 @@ Giai đoạn 2 giữ nguyên 18 endpoint (`UC01`–`UC18`) và kiến trúc phâ
 
 | Hạng mục kiểm thử | Môi trường | Kết quả | Chi tiết chính |
 | :--- | :--- | :--- | :--- |
-| **Maven Test Suite (`mvn -B test`)** | Windows + Docker MySQL 8.4 (Testcontainers) | **123/123 PASS** | 14 lớp test (`ArchitectureTest` 5/5, `DatabaseMigrationAndQueryTests` 7/7 gồm rollback `U2`, `ConcurrencyCorrectnessTests` `C01`–`C13` 13/13, `OrderIntegrationTest` 14/14, `DatabaseDesignTests` 10/10, `AuthIntegrationTest` 10/10, và các unit/WebMvc test) |
-| **Packaging JAR (`mvn -B -DskipTests package`)** | Windows JDK 21.0.10 | **BUILD SUCCESS** | `target/application.jar`, SHA-256 `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661` |
+| **Maven Test Suite (`mvn -B test`)** | Windows + Docker MySQL 8.4 (Testcontainers) | **123/123 PASS** | 14 lớp test (`ArchitectureTest` 5/5, `DatabaseMigrationAndQueryTests` 7/7 gồm rollback `U2`, `ConcurrencyCorrectnessTests` `C01` đến `C13` 13/13, `OrderIntegrationTest` 14/14, `DatabaseDesignTests` 10/10, `AuthIntegrationTest` 10/10, và các unit/WebMvc test) |
+| **Packaging JAR (`mvn -B -DskipTests package`)** | Windows JDK 21.0.10 | **BUILD SUCCESS** | Mốc commit `c3f7ec2`: SHA-256 `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`; sau đợt tinh chỉnh clean code và gỡ `jjwt` dư thừa: SHA-256 `99954A7166DA922303AF8730F484C5B10D2191BE5646B3185FD5CE516B9507CE` |
 | **Docker Compose E2E (`scripts/test-endpoints.py`)** | Compose cô lập (`18081` / `13306`) + MySQL 8.4 | **211/211 PASS** (`failed=0`, `cleanupVerified=True`, `fatal=None`) | Xác minh đầy đủ `ADMIN` đọc/mở bán lại món `INACTIVE`, `PUT` metadata bắt precondition, `DELETE` trả `ETag`, và toàn bộ 18 endpoint |
-| **Reset Harness (`scripts/test_reset_database.py`)** | Windows Python 3 (mốc `155f971`) | **7/7 OK** | Xác minh logic dọn và khôi phục D0 của `scripts/reset-db.sql` |
+| **Reset Harness (`scripts/test_reset_database.py`)** | Windows Python 3 | **7/7 OK** | Xác minh cơ chế an toàn của `scripts/reset-database.py` (mặc định dry-run, khóa bảo vệ CSDL dùng chung `starter`/`byteme`, ẩn mật khẩu) |
 | **N+1 SQL Audit (`GET /api/orders`)** | Artifact `155f971` (Local & Kaggle) | **3.00 `Com_select`/req** | Local: 50 warm reqs (`Net Questions 8.00` vs 16 ở P1); Kaggle: 20 warm reqs (`Net Com_select 7.0 -> 3.0`) |
-| **Kaggle Cloud Paired Benchmark (`B0`–`B7`)** | Artifact `155f971` trên Kaggle CPU (`4 vCPU AMD EPYC 7B12`, MySQL 8.0.46) | **`COMPLETE` (thuộc artifact `155f971`)** | Không chạy lại Kaggle sau đợt sửa có mục tiêu cuối; ở mốc `155f971`: P2 `B6` `0` `5xx`, `0` `EMPTY_CART`, bảo toàn 100% tồn kho (`275`); P2 `B4` `0` lỗi |
+| **Kaggle Cloud Paired Benchmark (`B0` đến `B7`)** | Artifact `155f971` trên Kaggle CPU (`4 vCPU AMD EPYC 7B12`, MySQL 8.0.46) | **`COMPLETE` (thuộc artifact `155f971`)** | Không chạy lại Kaggle sau đợt sửa có mục tiêu cuối; ở mốc `155f971`: P2 `B6` `0` `5xx`, `0` `EMPTY_CART`, bảo toàn 100% tồn kho (`275`); P2 `B4` `0` lỗi |
 
 ---
 
@@ -53,7 +53,7 @@ Giai đoạn 2 giữ nguyên 18 endpoint (`UC01`–`UC18`) và kiến trúc phâ
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **B0** Historical Loop | 138.52 | 138.30 | 6,235.48 | 6,186.77 | 7,672.54 | 7,592.77 | 0.00% | 0.00% | Bão hòa BCrypt 500 VUs trên 4 vCPU |
 | **B1** Menu Read | 1,488.72 | 1,407.51 | 102.24 | 113.55 | 159.91 | 192.71 | 0.00% | 0.00% | 300 VUs trên 4 vCPU vượt nhẹ ngưỡng `100ms`, 0 lỗi |
-| **B2** Search Read | 1,448.72 | 1,420.40 | 45.71 | 49.91 | 70.51 | 73.33 | 0.00% | 0.00% | Đạt ngưỡng k6 (`p95 < 50ms`) |
+| **B2** Search Read | 1,448.72 | 1,420.40 | 45.71 | 49.91 | 70.51 | 73.33 | 0.00% | 0.00% | Đạt ngưỡng k6 (`p95 < 150ms`, thực đạt `49.91ms`) |
 | **B3** Auth Token | 29.33 | 29.28 | 421.03 | 421.71 | 460.96 | 474.88 | 0.00% | 0.00% | Trần CPU cứng của BCrypt cost=10 |
 | **B4** Cart Ops | 625.71 | 274.23 | 55.02 | 397.10 | 74.03 | 470.90 | 0.01% | **0.00%** | P1 dính `3` lỗi `Duplicate entry`; P2 `0` lỗi (`checks 100%`), P95 tăng do lock neo 3 tài khoản |
 | **B5** Order List | 626.73 | **657.11** | 67.65 | **54.58** | 94.66 | **83.23** | 0.00% | 0.00% | Cải thiện RPS +4.8%, P95 -19.3%, P99 -12.1% |

@@ -1,13 +1,13 @@
-# BYTEME PHA 2 — ĐẶC TẢ YÊU CẦU VÀ THIẾT KẾ HỆ THỐNG HOÀN CHỈNH
+# BYTEME PHA 2: ĐẶC TẢ YÊU CẦU VÀ THIẾT KẾ HỆ THỐNG HOÀN CHỈNH
 ## Performance- and Concurrency-Improved Layered Monolith
 
-> **Tài liệu Kỹ thuật:** Đặc Tả Yêu Cầu & Thiết Kế Kiến Trúc Pha 2 (Master Specification — Source of Truth)
-> **Dự án:** ByteMe — Restaurant Ordering System Backend
+> **Tài liệu kỹ thuật:** Đặc tả yêu cầu & thiết kế kiến trúc Pha 2 (Master Specification, Source of Truth)
+> **Dự án:** ByteMe: Restaurant Ordering System Backend
 > **Repository:** `Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project`
 > **Nhánh Phát Triển:** `TungBeng`
 > **Baseline Commit SHA:** `510f6415b6af535ceec77213f0b0c7d5082123f7` (`p1-frozen-for-phase2`)
 > **Trạng thái Tài liệu:** `READY_FOR_APPROVAL` (Chờ Chủ dự án phê duyệt các quyết định mở tại Cổng G0)
-> **Nguyên Tắc Bắt Buộc:** Đặc tả & Thiết kế Kiến trúc — **Tuyệt đối KHÔNG viết mã nguồn triển khai trong giai đoạn này**.
+> **Nguyên Tắc Bắt Buộc:** Đặc tả & thiết kế kiến trúc, **tuyệt đối KHÔNG viết mã nguồn triển khai trong giai đoạn này**.
 
 ---
 
@@ -44,15 +44,15 @@ Tuy nhiên, các đợt kiểm toán mã nguồn tĩnh và thử nghiệm đồn
 3. **Mất cập nhật giỏ hàng** khi khách hàng thao tác tăng số lượng đồng thời.
 4. **Tranh chấp trạng thái đơn hàng** giữa Confirm và Cancel do thiếu nguyên tử hóa ở mức CSDL.
 5. **Admin PUT cập nhật số lượng tồn kho tuyệt đối** ghi đè làm mất các giao dịch mua hàng đã hoàn tất.
-6. **Vấn nạn N+1 Query** trên `GET /api/orders` khuếch đại 1 HTTP request thành 16–22 câu lệnh SQL phụ.
+6. **Vấn nạn N+1 Query** trên `GET /api/orders` khuếch đại 1 HTTP request thành 16 đến 22 câu lệnh SQL phụ.
 
-### 1.2. Mục Tiêu Cốt Lõi Của Pha 2
-- `OBJ-01 — Correctness`: Mọi giao dịch commit phải bảo toàn bất biến tồn kho ($stock \ge 0$, không bán vượt tồn), chuyển đổi trạng thái đơn hàng đúng một lần duy nhất, hoàn kho đúng một lần, và không mất cập nhật giỏ hàng.
-- `OBJ-02 — Controlled Contention`: Xử lý có kiểm soát mọi tranh chấp khóa, deadlock, timeout; chuyển đổi thành phản hồi nghiệp vụ chuẩn xác (HTTP 409 Conflict với cấu trúc `ApiError`), loại trừ các lỗi HTTP 500 Unhandled. Không cam kết zero-deadlock ảo tưởng dưới mọi interleaving ngẫu nhiên.
-- `OBJ-03 — Contract Compatibility`: Giữ vững 100% URLs, HTTP Methods, DTO structures, RBAC, và snapshot tiền tệ `BigDecimal` của 18 API Pha 1.
-- `OBJ-04 — Evidence-Based Optimization`: Tối ưu hóa đường đọc dữ liệu (loại bỏ N+1 query, đánh giá composite index) dựa trên query plan (`EXPLAIN ANALYZE`) và dữ liệu thực tế, giảm độ phức tạp SQL về $O(1)$ thay vì $O(N)$.
-- `OBJ-05 — Quality & Regression Protection`: Bảo vệ nguyên vẹn 90 baseline tests của Pha 1; xây dựng bộ kiểm thử đồng thời mới với assertion tích cực (positive invariants); không sửa đổi forensic probe cũ để ép pass.
-- `OBJ-06 — Developer Handoff`: Cung cấp bản đặc tả chi tiết, rõ ràng từng file bị tác động, từng edge case, và từng tiêu chí nghiệm thu để đội ngũ kỹ sư triển khai độc lập mà không bị mơ hồ.
+### 1.2. Mục tiêu cốt lõi của Pha 2
+- `OBJ-01: Correctness`: Mọi giao dịch commit phải bảo toàn bất biến tồn kho ($stock \ge 0$, không bán vượt tồn), chuyển đổi trạng thái đơn hàng đúng một lần duy nhất, hoàn kho đúng một lần, và không mất cập nhật giỏ hàng.
+- `OBJ-02: Controlled Contention`: Xử lý có kiểm soát mọi tranh chấp khóa, deadlock, timeout; chuyển đổi thành phản hồi nghiệp vụ chuẩn xác (HTTP 409 Conflict với cấu trúc `ApiError`), loại trừ các lỗi HTTP 500 Unhandled. Không cam kết zero-deadlock ảo tưởng dưới mọi interleaving ngẫu nhiên.
+- `OBJ-03: Contract Compatibility`: Giữ vững 100% URLs, HTTP Methods, DTO structures, RBAC, và snapshot tiền tệ `BigDecimal` của 18 API Pha 1.
+- `OBJ-04: Evidence-Based Optimization`: Tối ưu hóa đường đọc dữ liệu (loại bỏ N+1 query, đánh giá composite index) dựa trên query plan (`EXPLAIN ANALYZE`) và dữ liệu thực tế, giảm độ phức tạp SQL về $O(1)$ thay vì $O(N)$.
+- `OBJ-05: Quality & Regression Protection`: Bảo vệ nguyên vẹn 90 baseline tests của Pha 1; xây dựng bộ kiểm thử đồng thời mới với assertion tích cực (positive invariants); không sửa đổi forensic probe cũ để ép pass.
+- `OBJ-06: Developer Handoff`: Cung cấp bản đặc tả chi tiết, rõ ràng từng file bị tác động, từng edge case, và từng tiêu chí nghiệm thu để đội ngũ kỹ sư triển khai độc lập mà không bị mơ hồ.
 
 ### 1.3. Giới Hạn Phạm Vi Tuyệt Đối (Out of Scope)
 - **KHÔNG** phân rã Microservices; giữ vững kiến trúc **Layered Monolith**.
@@ -73,10 +73,10 @@ Tuy nhiên, các đợt kiểm toán mã nguồn tĩnh và thử nghiệm đồn
 
 | Cổng (Gate) | Điều Kiện Vượt Qua | Người Phê Duyệt | Giới Hạn Nghiêm Ngặt |
 | :--- | :--- | :--- | :--- |
-| **G0 — Chốt Tài Liệu** | Toàn bộ các quyết định mở (`OD-01` đến `OD-06`) được giải đáp và phê duyệt; Backlog chốt. | Chủ dự án & Tech Lead | Chưa được sửa code `src/main/` |
-| **G1 — Duyệt Thiết Kế** | Giao thức đồng thời cho `Food`, `Cart`, `Order` được thông qua; DDL migration sẵn sàng. | Tech Lead & Reviewer | Chưa sửa code đại trà |
-| **G2 — Nghiệm Thu Code** | 90 tests baseline PASS + bộ Concurrency Tests mới PASS; migration chạy thành công trên DB test. | QA & Kỹ sư triển khai | Chưa công bố kết quả benchmark |
-| **G3 — Benchmark Cuối** | Chạy benchmark Pha 1 và Pha 2 trên cùng điều kiện phần cứng Kaggle CPU; báo cáo Ablation Study. | Kỹ sư Benchmark | Không lấy số liệu local để so sánh với Kaggle |
+| **G0: Chốt Tài Liệu** | Toàn bộ các quyết định mở (`OD-01` đến `OD-06`) được giải đáp và phê duyệt; Backlog chốt. | Chủ dự án & Tech Lead | Chưa được sửa code `src/main/` |
+| **G1: Duyệt Thiết Kế** | Giao thức đồng thời cho `Food`, `Cart`, `Order` được thông qua; DDL migration sẵn sàng. | Tech Lead & Reviewer | Chưa sửa code đại trà |
+| **G2: Nghiệm Thu Code** | 90 tests baseline PASS + bộ Concurrency Tests mới PASS; migration chạy thành công trên DB test. | QA & Kỹ sư triển khai | Chưa công bố kết quả benchmark |
+| **G3: Benchmark Cuối** | Chạy benchmark Pha 1 và Pha 2 trên cùng điều kiện phần cứng Kaggle CPU; báo cáo Ablation Study. | Kỹ sư Benchmark | Không lấy số liệu local để so sánh với Kaggle |
 
 ---
 
@@ -133,7 +133,7 @@ Bảng dưới đây chuẩn hóa các phát hiện kỹ thuật, phân loại n
 | **F-05** | **Admin PUT gán tồn kho tuyệt đối:** Admin cập nhật thông tin món ghi đè số lượng tồn kho tuyệt đối, làm mất số lượng khách vừa mua. | `SRC`; C05 `REP`: Khách mua 5 (còn 15), Admin update 25 $\to$ tồn cuối là 25. | **P0** | Bổ sung precondition kiểm soát phiên bản (Optimistic Locking) hoặc tách biệt API điều chỉnh. |
 | **F-06** | **Hai luồng cùng checkout một giỏ hàng:** Tranh chấp xóa giỏ và nạp món phát sinh lỗi `CannotAcquireLockException` (Deadlock). | `SRC`; C02 `REP`: 1 đơn thành công, 1 đơn crash deadlock (không sinh đơn trùng). | **P0** | Khóa giỏ hàng tại điểm bắt đầu checkout qua lock anchor trên `users`; consume 1 lần duy nhất. |
 | **F-07** | **Xử lý ngoại lệ đồng thời chưa bao phủ:** `GlobalErrors` chưa bắt `TransactionSystemException` bọc deadlock khi commit, dẫn đến HTTP 500. | `SRC` mã nguồn `GlobalErrors.java`. | **P0** | Kiểm tra nguyên nhân gốc trong `TransactionSystemException` và `ConcurrencyFailureException`, trả về HTTP 409. |
-| **F-08** | **Vấn nạn N+1 Query trên danh sách đơn:** Duyệt lazy collection `order.getItems()` trong `OrderDto.fromEntity` sinh 16–22 SQL/request. | `SRC`; B5 `REP`: 712K queries trong 60s; script đo ghi nhận 16 queries/req. | **P1** | Triệt tiêu N+1 bằng Two-Stage Query Fetching hoặc `@BatchSize(size = 50)`; query count $O(1)$. |
+| **F-08** | **Vấn nạn N+1 Query trên danh sách đơn:** Duyệt lazy collection `order.getItems()` trong `OrderDto.fromEntity` sinh 16 đến 22 SQL/request. | `SRC`; B5 `REP`: 712K queries trong 60s; script đo ghi nhận 16 queries/req. | **P1** | Triệt tiêu N+1 bằng Two-Stage Query Fetching hoặc `@BatchSize(size = 50)`; query count $O(1)$. |
 | **F-09** | **Full Table Scan khi tìm kiếm:** Truy vấn `LOWER(name) LIKE '%q%'` vô hiệu hóa chỉ mục B-Tree thông thường. | `SRC` mã nguồn `FoodRepository.java`. | **P1 (Điều kiện)** | Đánh giá chỉ mục Composite trên tập dữ liệu mở rộng; giữ nguyên semantics tiếng Việt. |
 | **F-10** | **Thiếu ràng buộc CHECK CSDL:** Bảng `foods` thiếu `CHECK (stock_quantity >= 0)`, có thể lưu số âm nếu logic Java lỗi. | `SRC` schema.sql. | **P0/P1** | Bổ sung ràng buộc CHECK cho `foods`, `cart_items`, `order_items` qua DDL migration. |
 | **F-11** | **Thiếu cơ chế Schema Migration có phiên bản:** CSDL quản lý bằng `CREATE IF NOT EXISTS`, không tự nâng cấp bảng hiện hữu. | `SRC` schema.sql comment. | **P0** | Thiết lập quy trình migration có phiên bản (Flyway / versioned scripts), kiểm tra preflight. |
@@ -146,7 +146,7 @@ Bảng dưới đây chuẩn hóa các phát hiện kỹ thuật, phân loại n
 
 ## 4. BẤT BIẾN NGHIỆP VỤ & STATE MACHINE ĐƠN HÀNG
 
-### 4.1. Hệ Thống 12 Bất Biến Bắt Buộc (Business Invariants)
+### 4.1. Hệ thống 12 bất biến bắt buộc (Business Invariants)
 
 | Mã Bất Biến | Phát Biểu Bất Biến Có Thể Kiểm Chứng | Điểm Kiểm Tra / Phương Pháp Đo |
 | :--- | :--- | :--- |
@@ -206,7 +206,7 @@ stateDiagram-v2
 
 ## 5. KIẾN TRÚC MỤC TIÊU & GIAO THỨC ĐỒNG THỜI
 
-### 5.1. Mô Hình Kiến Trúc Layered Monolith
+### 5.1. Mô hình kiến trúc Layered Monolith
 
 Hệ thống Pha 2 giữ vững cấu trúc **Layered Monolith**, bổ sung các cơ chế đồng bộ hóa giao dịch và tối ưu hóa truy cập dữ liệu:
 
@@ -246,17 +246,17 @@ flowchart TB
     GlobalErr -.-> |HTTP 409 / 400 Json Error| Client
 ```
 
-### 5.2. Các Nguyên Tắc Thiết Kế Bắt Buộc (Design Contracts: DC-01 đến DC-09)
+### 5.2. Các nguyên tắc thiết kế bắt buộc (Design Contracts: DC-01 đến DC-09)
 
-- **`DC-01 — Single Transaction Boundary`**: Mỗi thao tác checkout phải diễn ra trong **đúng một transaction duy nhất**: đọc giỏ $\to$ trừ kho $\to$ tạo snapshot đơn $\to$ xóa sạch giỏ $\to$ commit. Bất kỳ lỗi nào xảy ra ở giữa phải rollback toàn bộ.
-- **`DC-02 — Unified Writer Protocol for Food`**: Tất cả các đường ghi tác động vào bảng `foods` (checkout trừ kho, cancel hoàn kho, Admin update thông tin/kho, soft-delete) phải tuân thủ **cùng một giao thức khóa và versioning**. Mọi câu lệnh SQL atomic update phải tăng `version = version + 1` để các luồng JPA Optimistic Locking phát hiện được thay đổi.
-- **`DC-03 — Protected State Transition Gate`**: Việc chuyển trạng thái đơn hàng và quyền kích hoạt hoàn tồn kho phải được kiểm tra ngay tại điểm ghi CSDL (Atomic Conditional Update với `affectedRows == 1`), không dựa vào trạng thái đọc trước trong JVM memory.
-- **`DC-04 — Cart Mutation & Checkout Serialization`**: Mọi thao tác ghi giỏ hàng (`add`, `update`, `remove`, `clear`) và checkout của cùng một khách hàng phải tuần tự hóa qua **Lock Anchor trên dòng `users`** (`SELECT id FROM users WHERE id = :userId FOR UPDATE`), giải quyết cuộc đua tạo giỏ đầu tiên và ngăn chặn sửa giỏ khi đang checkout.
-- **`DC-05 — Deterministic Lock Ordering`**: Trong các giao dịch tác động lên nhiều bản ghi của bảng `foods` (checkout nhiều món, hoàn kho nhiều món), danh sách các món ăn **bắt buộc phải được sắp xếp theo thứ tự `food_id ASC`** trước khi thực hiện bất kỳ thao tác khóa hoặc cập nhật nào. Thứ tự khóa tổng thể toàn hệ thống: `users` (theo `userId`) $\to$ `foods` (theo `food_id ASC`) $\to$ `orders`.
-- **`DC-06 — Controlled Rollback & Bounded Retry`**: Khi xảy ra xung đột phiên bản hoặc deadlock, giao dịch phải rollback sạch sẽ. Cơ chế thử lại (Retry) chỉ áp dụng cho các thao tác an toàn, có giới hạn số lần và phải mở transaction mới hoàn toàn.
-- **`DC-07 — Persistence Context Coordination`**: Thận trọng với `@Modifying(clearAutomatically = true)`: thuộc tính này xóa sạch toàn bộ 1st-level cache của EntityManager, có thể làm detached các entity khác đã load trước đó trong cùng transaction. Giải pháp khuyến nghị là: thực hiện các thao tác Atomic SQL trên `Food` trước khi load các entity phụ thuộc, hoặc load metadata qua DTO projections không đưa `Food` vào persistence context.
-- **`DC-08 — Historical Audit Integrity`**: Các trường thời gian và tác nhân (`confirmed_by`, `confirmed_at`, `cancelled_at`, `completed_at`) phản ánh trung thực lịch sử chuyển dịch trạng thái; không được xóa trường xác nhận khi đơn bị hủy sau đó.
-- **`DC-09 — Non-Blocking Transaction Scope`**: Không thực hiện các tác vụ chậm, I/O mạng hoặc tính toán băm mật khẩu trong phạm vi transaction CSDL; giải phóng kết nối CSDL càng nhanh càng tốt.
+- **`DC-01: Single Transaction Boundary`**: Mỗi thao tác checkout phải diễn ra trong **đúng một transaction duy nhất**: đọc giỏ $\to$ trừ kho $\to$ tạo snapshot đơn $\to$ xóa sạch giỏ $\to$ commit. Bất kỳ lỗi nào xảy ra ở giữa phải rollback toàn bộ.
+- **`DC-02: Unified Writer Protocol for Food`**: Tất cả các đường ghi tác động vào bảng `foods` (checkout trừ kho, cancel hoàn kho, Admin update thông tin/kho, soft-delete) phải tuân thủ **cùng một giao thức khóa và versioning**. Mọi câu lệnh SQL atomic update phải tăng `version = version + 1` để các luồng JPA Optimistic Locking phát hiện được thay đổi.
+- **`DC-03: Protected State Transition Gate`**: Việc chuyển trạng thái đơn hàng và quyền kích hoạt hoàn tồn kho phải được kiểm tra ngay tại điểm ghi CSDL (Atomic Conditional Update với `affectedRows == 1`), không dựa vào trạng thái đọc trước trong JVM memory.
+- **`DC-04: Cart Mutation & Checkout Serialization`**: Mọi thao tác ghi giỏ hàng (`add`, `update`, `remove`, `clear`) và checkout của cùng một khách hàng phải tuần tự hóa qua **Lock Anchor trên dòng `users`** (`SELECT id FROM users WHERE id = :userId FOR UPDATE`), giải quyết cuộc đua tạo giỏ đầu tiên và ngăn chặn sửa giỏ khi đang checkout.
+- **`DC-05: Deterministic Lock Ordering`**: Trong các giao dịch tác động lên nhiều bản ghi của bảng `foods` (checkout nhiều món, hoàn kho nhiều món), danh sách các món ăn **bắt buộc phải được sắp xếp theo thứ tự `food_id ASC`** trước khi thực hiện bất kỳ thao tác khóa hoặc cập nhật nào. Thứ tự khóa tổng thể toàn hệ thống: `users` (theo `userId`) $\to$ `foods` (theo `food_id ASC`) $\to$ `orders`.
+- **`DC-06: Controlled Rollback & Bounded Retry`**: Khi xảy ra xung đột phiên bản hoặc deadlock, giao dịch phải rollback sạch sẽ. Cơ chế thử lại (Retry) chỉ áp dụng cho các thao tác an toàn, có giới hạn số lần và phải mở transaction mới hoàn toàn.
+- **`DC-07: Persistence Context Coordination`**: Thận trọng với `@Modifying(clearAutomatically = true)`: thuộc tính này xóa sạch toàn bộ 1st-level cache của EntityManager, có thể làm detached các entity khác đã load trước đó trong cùng transaction. Giải pháp khuyến nghị là: thực hiện các thao tác Atomic SQL trên `Food` trước khi load các entity phụ thuộc, hoặc load metadata qua DTO projections không đưa `Food` vào persistence context.
+- **`DC-08: Historical Audit Integrity`**: Các trường thời gian và tác nhân (`confirmed_by`, `confirmed_at`, `cancelled_at`, `completed_at`) phản ánh trung thực lịch sử chuyển dịch trạng thái; không được xóa trường xác nhận khi đơn bị hủy sau đó.
+- **`DC-09: Non-Blocking Transaction Scope`**: Không thực hiện các tác vụ chậm, I/O mạng hoặc tính toán băm mật khẩu trong phạm vi transaction CSDL; giải phóng kết nối CSDL càng nhanh càng tốt.
 
 ---
 
@@ -264,7 +264,7 @@ flowchart TB
 
 ---
 
-### REQ-P0-01: Đặt Trước & Bảo Toàn Tồn Kho Nguyên Tử (Atomic Inventory Reservation)
+### REQ-P0-01: Đặt trước & bảo toàn tồn kho nguyên tử (Atomic Inventory Reservation)
 1. **Requirement ID**: `REQ-P0-01`
 2. **Hiện trạng Pha 1**: `FoodService.reserveStock()` đọc thực thể `Food` lên bộ nhớ, kiểm tra `stockQuantity < quantity`, sau đó trừ và gọi `saveAndFlush()`. Không có cơ chế khóa dòng hoặc kiểm tra điều kiện tại CSDL.
 3. **Vấn đề thực tế**: Khi nhiều luồng cùng checkout một món ăn, các luồng cùng đọc thấy tồn kho cũ trước khi luồng khác commit, dẫn đến hiện tượng bán vượt số lượng thực tế có sẵn (Overselling) và mất mát cập nhật số dư kho.
@@ -295,8 +295,8 @@ flowchart TB
 14. **Database Implications**: Bổ sung cột `version INT NOT NULL DEFAULT 0` vào bảng `foods`; thêm ràng buộc `CHECK (stock_quantity >= 0)`.
 15. **Concurrency Implications**: Kiểm soát chặt chẽ race condition trừ kho; tất cả các writer của `Food` đều cập nhật `version`.
 16. **Edge Cases**: Trùng `foodId` trong giỏ hàng; món bị Admin chuyển sang `INACTIVE` ngay trước khi checkout; số lượng đặt bằng đúng tồn kho hiện có (về 0 an toàn).
-17. **Tests**: Kiểm thử đa luồng với 50–100 threads cùng tranh chấp 10 món tồn kho; kiểm thử rollback khi món thứ 2 trong đơn bị hết hàng.
-18. **Acceptance Criteria**: Đúng 10 suất được bán; 40–90 requests nhận lỗi 409 `INSUFFICIENT_STOCK`; tồn kho cuối cùng = 0; không có đơn hàng dở dang.
+17. **Tests**: Kiểm thử đa luồng với 50 đến 100 threads cùng tranh chấp 10 món tồn kho; kiểm thử rollback khi món thứ 2 trong đơn bị hết hàng.
+18. **Acceptance Criteria**: Đúng 10 suất được bán; 40 đến 90 requests nhận lỗi 409 `INSUFFICIENT_STOCK`; tồn kho cuối cùng = 0; không có đơn hàng dở dang.
 19. **Dependencies**: `REQ-P0-06` (Migration DDL), `REQ-P0-05` (Error Handling).
 20. **Priority**: **MUST HAVE (P0)**.
 21. **Complexity**: **XL**.
@@ -304,7 +304,7 @@ flowchart TB
 
 ---
 
-### REQ-P0-02: Điều Phối Đồng Thời Giỏ Hàng & Xử Lý An Toàn First-Cart Creation
+### REQ-P0-02: Điều phối đồng thời giỏ hàng & xử lý an toàn First-Cart Creation
 1. **Requirement ID**: `REQ-P0-02`
 2. **Hiện trạng Pha 1**: `CartService.addToCart` đọc giỏ hàng, tìm kiếm món trong collection in-memory, cộng số lượng và gọi `saveAndFlush`. Nếu giỏ chưa có, gọi `cartRepository.save()`.
 3. **Vấn đề thực tế**:
@@ -331,7 +331,7 @@ flowchart TB
 14. **Database Implications**: Thêm ràng buộc `CHECK (quantity > 0)` trên bảng `cart_items`.
 15. **Concurrency Implications**: Tuần tự hóa các thao tác trên giỏ hàng của cùng một người dùng; nếu vượt quá `innodb_lock_wait_timeout` sẽ ném ngoại lệ timeout có kiểm soát (trả về 409).
 16. **Edge Cases**: Người dùng chưa có giỏ hàng gửi 10 request thêm món đồng thời; thêm món có số lượng làm tràn số nguyên (`ArithmeticException`); xóa món đang checkout.
-17. **Tests**: Kiểm thử 5–10 luồng cùng thêm món lần đầu; kiểm thử 5 luồng cùng tăng số lượng món hiện hữu.
+17. **Tests**: Kiểm thử 5 đến 10 luồng cùng thêm món lần đầu; kiểm thử 5 luồng cùng tăng số lượng món hiện hữu.
 18. **Acceptance Criteria**: 5 luồng cùng thêm +1 từ 1 cho kết quả chính xác bằng 6; tạo giỏ đầu tiên không phát sinh lỗi HTTP 500.
 19. **Dependencies**: `REQ-P0-06`.
 20. **Priority**: **MUST HAVE (P0)**.
@@ -381,7 +381,7 @@ flowchart TB
 
 ---
 
-### REQ-P0-04: Chuẩn Hóa Hợp Đồng Cập Nhật Món & Tồn Kho Của Admin (Admin Stock Mutation Contract)
+### REQ-P0-04: Chuẩn hóa hợp đồng cập nhật món & tồn kho của Admin (Admin Stock Mutation Contract)
 1. **Requirement ID**: `REQ-P0-04`
 2. **Hiện trạng Pha 1**: `PUT /api/foods/{id}` nhận payload `FoodRequest` (chứa `stockQuantity` tuyệt đối) và gán thẳng vào entity `food.setStockQuantity(req.stockQuantity())` mà không có kiểm tra phiên bản dữ liệu trước đó.
 3. **Vấn đề thực tế**: Nếu Admin mở trang sửa món từ 10 phút trước (thấy tồn kho 20), trong lúc đó khách mua 5 món (kho còn 15), khi Admin bấm lưu, giá trị 20 sẽ ghi đè lên CSDL làm mất trắng 5 món khách đã mua. Việc chỉ thêm `@Version` không giải quyết được nếu client không gửi version lúc đọc ban đầu.
@@ -399,7 +399,7 @@ flowchart TB
     - *Phương án A*: Bổ sung trường tùy chọn `expectedVersion` trong `FoodRequest` (chấp nhận rủi ro cho legacy client không gửi).
     - *Phương án B*: Bắt buộc `expectedVersion` khi có `stockQuantity` (breaking change với client không truyền version).
     - *Phương án C*: Tách riêng API điều chỉnh kho `POST /api/foods/{id}/stock-adjustments` (chỉ nhận delta tăng/giảm), bỏ hẳn sửa stock trong PUT.
-11. **Trade-offs**: Phương án B bảo vệ hoàn hảo nhưng phá vỡ tương thích nếu client không gửi version; Phương án A tương thích ngược nhưng để hở rủi ro cho client cũ.
+11. **Trade-offs**: Phương án B bảo vệ đầy đủ nhưng phá vỡ tương thích nếu client không gửi version; Phương án A tương thích ngược nhưng để hở rủi ro cho client cũ.
 12. **Recommended Design**: **Phương án A có kiểm soát (Đề xuất xem xét tại `OD-02`)**: Hỗ trợ `expectedVersion: Long` trong `FoodRequest`. Nếu có truyền $\to$ kiểm tra nghiêm ngặt CAS; nếu không truyền $\to$ cho phép kèm warning log audit, đồng thời khuyến nghị client nâng cấp.
 13. **API Implications**: Mở rộng `FoodRequest` thêm trường `expectedVersion: Long`.
 14. **Database Implications**: Tận dụng cột `version` của bảng `foods`.
@@ -414,7 +414,7 @@ flowchart TB
 
 ---
 
-### REQ-P0-05: Chuẩn Hóa Xử Lý Ngoại Lệ Đồng Thời & Ánh Xạ Lỗi HTTP 409 (Concurrency Error Handling)
+### REQ-P0-05: Chuẩn hóa xử lý ngoại lệ đồng thời & ánh xạ lỗi HTTP 409 (Concurrency Error Handling)
 1. **Requirement ID**: `REQ-P0-05`
 2. **Hiện trạng Pha 1**: `GlobalErrors.java` đã có handler bắt `PessimisticLockingFailureException` trả về HTTP 409 `CONCURRENT_UPDATE`, nhưng **chưa bắt** `OptimisticLockingFailureException` và **chưa phân loại nguyên nhân gốc** khi commit bị bọc trong `TransactionSystemException`.
 3. **Vấn đề thực tế**: Khi phát sinh xung đột `@Version` hoặc deadlock xảy ra lúc transaction commit, Spring Boot ném `TransactionSystemException` ra ngoài, rơi xuống fallback handler và trả về **HTTP 500 INTERNAL_ERROR**.
@@ -446,7 +446,7 @@ flowchart TB
 13. **API Implications**: Không thay đổi cấu trúc `ApiError(status, code, message, path)`; chuẩn hóa mã code.
 14. **Database Implications**: Không tác động schema.
 15. **Concurrency Implications**: Chuyển đổi chính xác lỗi deadlock commit thành 409, không che giấu lỗi 500 hệ thống khác.
-16. **Edge Cases**: Ngoại lệ lồng nhau 4–5 tầng qua Hibernate, Spring TX, và Hikari.
+16. **Edge Cases**: Ngoại lệ lồng nhau 4 đến 5 tầng qua Hibernate, Spring TX, và Hikari.
 17. **Tests**: WebMvcTest giả lập ném `OptimisticLockingFailureException` và `TransactionSystemException` bọc SQL Error 1213.
 18. **Acceptance Criteria**: 100% các kiểm thử xung đột đồng thời trả về HTTP 409, không có lỗi 500 do deadlock.
 19. **Dependencies**: `REQ-P0-01`, `REQ-P0-03`.
@@ -456,7 +456,7 @@ flowchart TB
 
 ---
 
-### REQ-P0-06: Quản Lý Schema Migration Có Phiên Bản & Ràng Buộc CHECK Toàn Vẹn CSDL
+### REQ-P0-06: Quản lý schema migration có phiên bản & ràng buộc CHECK toàn vẹn CSDL
 1. **Requirement ID**: `REQ-P0-06`
 2. **Hiện trạng Pha 1**: CSDL được khởi tạo bằng `schema.sql` với câu lệnh `CREATE TABLE IF NOT EXISTS`. Không có công cụ migration; các bảng hiện hữu không thể tự động nâng cấp; bảng `foods`, `cart_items`, `order_items` thiếu ràng buộc kiểm tra số lượng âm.
 3. **Vấn đề thực tế**: Khi thêm cột `version` hoặc ràng buộc mới, ứng dụng triển khai trên CSDL có sẵn sẽ không có các cột này; nếu logic ứng dụng có bug, CSDL chấp nhận lưu số âm.
@@ -496,10 +496,10 @@ flowchart TB
 
 ---
 
-### REQ-P0-07: Triệt Tiêu Phóng Đại Truy Vấn N+1 Trên Danh Sách Đơn Hàng `GET /api/orders`
+### REQ-P0-07: Triệt tiêu phóng đại truy vấn N+1 trên danh sách đơn hàng `GET /api/orders`
 1. **Requirement ID**: `REQ-P0-07`
 2. **Hiện trạng Pha 1**: `OrderService.list()` gọi `orders.findPage()` lấy danh sách `Order`, sau đó gọi `OrderDto.fromEntity(order)` duyệt `order.getItems()`. Do quan hệ `@OneToMany(fetch = LAZY)`, Hibernate phát sinh thêm $N$ câu truy vấn `SELECT` phụ vào bảng `order_items`.
-3. **Vấn đề thực tế**: Mỗi request đọc 1 trang đơn hàng phát sinh 16–22 câu truy vấn SQL; khi nhiều nhân viên cùng theo dõi danh sách đơn, CSDL bị quá tải truy vấn đọc, gây nghẽn kết nối HikariCP.
+3. **Vấn đề thực tế**: Mỗi request đọc 1 trang đơn hàng phát sinh 16 đến 22 câu truy vấn SQL; khi nhiều nhân viên cùng theo dõi danh sách đơn, CSDL bị quá tải truy vấn đọc, gây nghẽn kết nối HikariCP.
 4. **Bằng chứng**: Kịch bản B5 ghi nhận 712,352 câu truy vấn SQL trong 60 giây; công cụ đo lường thực tế ghi nhận 16 queries cho 1 request lấy 5 đơn hàng.
 5. **Mục tiêu**: **Loại bỏ sự gia tăng tuyến tính của câu lệnh SQL theo kích thước trang $N$ (Độ phức tạp câu lệnh đạt $O(1)$ thay vì $O(N)$)**; bảo toàn 100% pagination, sorting, ownership và DTO structure.
 6. **Functional Behavior**:
@@ -531,7 +531,7 @@ flowchart TB
 
 ---
 
-### REQ-P0-08: Xây Dựng Bộ Kiểm Thử Concurrency Tích Cực & Bảo Vệ Regression Cơ Sở
+### REQ-P0-08: Xây dựng bộ kiểm thử concurrency tích cực & bảo vệ regression cơ sở
 1. **Requirement ID**: `REQ-P0-08`
 2. **Hiện trạng Pha 1**: Có 90 bài test Surefire đang PASS 100%; file `Phase1ConcurrencyProbe.java` là công cụ điều tra chứa các assertion kiểm tra lỗi xuất hiện (nếu hết lỗi thì probe cũ sẽ fail).
 3. **Vấn đề thực tế**: Cần một bộ kiểm thử hồi quy tự động chính thức cho Pha 2 để xác minh các bất biến nghiệp vụ được bảo vệ dưới tải đồng thời, đồng thời bảo vệ nguyên vẹn 90 bài test gốc không bị suy thoái.
@@ -548,7 +548,7 @@ flowchart TB
 14. **Database Implications**: Chạy trên Testcontainers MySQL 8.4 cô lập.
 15. **Concurrency Implications**: Cung cấp công cụ đo lường tự động phát hiện lỗi đồng thời cho CI/CD.
 16. **Edge Cases**: Thread timeout; deadlock giữa các luồng test; rò rỉ dữ liệu giữa các test cases (giải quyết bằng clean database trước mỗi test).
-17. **Tests**: Bao phủ toàn bộ 10 kịch bản tương đương C01–C10 nhưng với assertion tính đúng đắn.
+17. **Tests**: Bao phủ toàn bộ 10 kịch bản tương đương C01 đến C10 nhưng với assertion tính đúng đắn.
 18. **Acceptance Criteria**: 90 baseline tests PASS; bộ test concurrency mới PASS 100%.
 19. **Dependencies**: `REQ-P0-01` đến `REQ-P0-07`.
 20. **Priority**: **MUST HAVE (P0)**.
@@ -557,7 +557,7 @@ flowchart TB
 
 ---
 
-### REQ-P1-01: Đánh Giá Chỉ Mục Composite & Tối Ưu Hóa Truy Vấn Tìm Kiếm Món Ăn
+### REQ-P1-01: Đánh giá chỉ mục composite & tối ưu hóa truy vấn tìm kiếm món ăn
 1. **Requirement ID**: `REQ-P1-01`
 2. **Hiện trạng Pha 1**: `FoodRepository.searchActive()` sử dụng `LOWER(name) LIKE '%keyword%' OR LOWER(description) LIKE '%keyword%'`. Dữ liệu seed hiện tại chỉ có 18 món.
 3. **Vấn đề thực tế**: Ký tự đại diện ở đầu `%` khiến chỉ mục B-Tree thông thường không thể sử dụng để quét chuỗi; tuy nhiên với tập dữ liệu nhỏ (18 món), Full Table Scan diễn ra dưới 1ms. Cần đánh giá trên tập dữ liệu mở rộng trước khi thay đổi.
@@ -585,7 +585,7 @@ flowchart TB
 
 ---
 
-### REQ-P1-02: Bảo Vệ An Toàn Luồng Xác Thực BCrypt & Nâng Cao Năng Lực Quan Sát
+### REQ-P1-02: Bảo vệ an toàn luồng xác thực BCrypt & nâng cao năng lực quan sát
 1. **Requirement ID**: `REQ-P1-02`
 2. **Hiện trạng Pha 1**: Đăng nhập sử dụng BCrypt cost factor 10 thực thi trên Servlet worker thread. Chưa có structured logging cho các sự kiện xung đột đồng thời.
 3. **Vấn đề thực tế**: Khi có lượng lớn request đăng nhập dồn dập (như kịch bản B0 lịch sử), CPU bị bão hòa làm nghẽn các request đọc nghiệp vụ khác. Thiếu log có cấu trúc để điều tra nguyên nhân khi có xung đột dữ liệu.
@@ -614,7 +614,7 @@ flowchart TB
 
 ---
 
-### REQ-P2-01: Mô Tả Giới Hạn Retry Bằng EMPTY_CART & Đề Xuất Idempotency-Key
+### REQ-P2-01: Mô tả giới hạn retry bằng EMPTY_CART & đề xuất Idempotency-Key
 1. **Requirement ID**: `REQ-P2-01`
 2. **Hiện trạng Pha 1**: Khi checkout thành công, giỏ hàng bị xóa trong cùng transaction. Nếu client bị timeout hoặc mất mạng và gửi lại request `POST /api/orders`, giỏ hàng rỗng khiến service ném `BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.")`, trả về HTTP 400.
 3. **Vấn đề thực tế (Giới hạn của EMPTY_CART)**:
@@ -654,7 +654,7 @@ flowchart TB
 7. **Non-Functional Behavior**: Hệ thống không phát sinh lỗi `ConnectionTimeoutException`; sử dụng hiệu quả tài nguyên CPU và RAM.
 8. **Business Invariants**: Vận hành ổn định.
 9. **Affected Components**: `application.yml`.
-10. **Design Alternatives**: Giữ nguyên mặc định hoặc tinh chỉnh Tomcat xuống 50–100 threads, HikariCP 30–50 connections.
+10. **Design Alternatives**: Giữ nguyên mặc định hoặc tinh chỉnh Tomcat xuống 50 đến 100 threads, HikariCP 30 đến 50 connections.
 11. **Trade-offs**: Giảm Tomcat threads giúp kiểm soát tải nhưng có thể làm hàng đợi socket HTTP đầy nhanh hơn nếu có request chậm.
 12. **Recommended Design**: Kích hoạt giám sát Actuator HikariCP metrics (`hikaricp.connections.pending`, `hikaricp.connections.acquire`). Chỉ tinh chỉnh khi có dữ liệu đo đạc chứng minh tình trạng nghẽn kết nối trong bài benchmark sau triển khai.
 13. **API Implications**: Không đổi API.
@@ -672,7 +672,7 @@ flowchart TB
 
 ## 7. HỢP ĐỒNG API & QUY TẮC TƯƠNG THÍCH NGƯỢC
 
-### 7.1. Nguyên Tắc Bảo Toàn Hợp Đồng
+### 7.1. Nguyên tắc bảo toàn hợp đồng
 - Giữ nguyên 100% URL path, HTTP method, và các tham số truy vấn của 18 endpoints Pha 1.
 - Định dạng phản hồi lỗi tuân thủ nghiêm ngặt cấu trúc `ApiError`:
   ```json
@@ -686,7 +686,7 @@ flowchart TB
 - Không tự ý thay đổi kiểu dữ liệu các trường hiện hữu; snapshot tiền tệ luôn là `BigDecimal` (định dạng 2 chữ số thập phân).
 - Phân trang trên `GET /api/orders` giữ nguyên các trường: `content`, `page`, `size`, `totalElements`.
 
-### 7.2. Ma Trận Phản Hồi Lỗi Nghiệp Vụ Chuẩn Hóa
+### 7.2. Ma trận phản hồi lỗi nghiệp vụ chuẩn hóa
 
 | Tình Huống Tranh Chấp / Nghiệp Vụ | Mã Trạng Thái HTTP | Mã Lỗi (`code`) | Thông Điệp Nghiệp Vụ (`message`) |
 | :--- | :---: | :--- | :--- |
@@ -763,18 +763,18 @@ CREATE INDEX `idx_order_items_order_id` ON `order_items` (`order_id`);
 
 ## 9. YÊU CẦU PHI CHỨC NĂNG, BẢO MẬT & QUAN SÁT
 
-### 9.1. Tính Đúng Đắn & Toàn Vẹn Dữ Liệu (`NFR-CORRECTNESS`)
-- Dưới mọi mức độ tải đồng thời (50–100 VUs), hệ thống không bao giờ được phép để lọt bất kỳ vi phạm bất biến nghiệp vụ nào (`INV-01` đến `INV-12`).
+### 9.1. Tính đúng đắn & toàn vẹn dữ liệu (`NFR-CORRECTNESS`)
+- Dưới mọi mức độ tải đồng thời (50 đến 100 VUs), hệ thống không bao giờ được phép để lọt bất kỳ vi phạm bất biến nghiệp vụ nào (`INV-01` đến `INV-12`).
 - Tuyệt đối không chấp nhận mất mát cập nhật ngầm (Silent Lost Update). Mọi xung đột không thể tự động serialize phải được báo lỗi HTTP 409 rõ ràng.
 
-### 9.2. Năng Lực Phục Vụ & Độ Trễ (`NFR-PERFORMANCE`)
+### 9.2. Năng lực phục vụ & độ trễ (`NFR-PERFORMANCE`)
 - Độ trễ phân vị P95 của các API đọc danh mục (`GET /api/foods`, `GET /api/foods/search`) duy trì $\le 30$ms trên máy chủ local và $\le 100$ms trên Kaggle CPU.
 - Độ trễ phân vị P95 của API checkout (`POST /api/orders`) duy trì $\le 200$ms dưới tải định mức.
 - Số lượng câu lệnh SQL trung bình trên một request xem danh sách đơn hàng cố định ở mức $\le 3$ câu lệnh SQL trong điều kiện đo tiêu chuẩn.
 
 ### 9.3. Bảo Mật & Kỷ Luật Secrets (`NFR-SECURITY`)
 - Giữ nguyên cơ chế bảo mật khóa RSA 2048-bit và BCrypt cost factor 10.
-- Tuyệt đối **KHÔNG commit file chứa private key** (`.pem`), thông tin tài khoản mật, hoặc các thư mục AI cục bộ (`.agents/`, `.ai-local/`) lên git remote. Kích hoạt git hook tiền kiểm commit.
+- Tuyệt đối **KHÔNG commit file chứa private key** (`.pem`), thông tin tài khoản mật, hoặc các thư mục ghi chú cục bộ không theo dõi lên git remote. Kích hoạt git hook tiền kiểm commit.
 
 ### 9.4. Khả Năng Quan Sát (`NFR-OBSERVABILITY`)
 - Ghi structured log định dạng JSON/standard cho mọi sự kiện xung đột đồng thời, deadlock và retry.
@@ -784,7 +784,7 @@ CREATE INDEX `idx_order_items_order_id` ON `order_items` (`order_id`);
 
 ## 10. CHIẾN LƯỢC KIỂM THỬ & MA TRẬN NGHIỆM THU
 
-### 10.1. Kim Tự Tháp Kiểm Thử Pha 2
+### 10.1. Kim tự tháp kiểm thử Pha 2
 
 ```
              / \
@@ -801,7 +801,7 @@ CREATE INDEX `idx_order_items_order_id` ON `order_items` (`order_id`);
   ───────────────────────── [Business Rules, Validations, State Transitions]
 ```
 
-### 10.2. Danh Mục 25 Ca Kiểm Thử Nghiệm Thu (TC-01 đến TC-25)
+### 10.2. Danh mục 25 ca kiểm thử nghiệm thu (TC-01 đến TC-25)
 
 | Mã Test | Tình Huống Kiểm Thử | Điều Kiện Đầu Vào | Kết Quả Nghiệm Thu Kỳ Vọng | Loại Kiểm Thử |
 | :---: | :--- | :--- | :--- | :---: |
@@ -934,7 +934,7 @@ flowchart TD
 
 ---
 
-### `OD-02`: Hợp Đồng Cập Nhật Tồn Kho Của Admin (`PUT /api/foods/{id}`) & Version Precondition
+### `OD-02`: Hợp đồng cập nhật tồn kho của Admin (`PUT /api/foods/{id}`) & Version Precondition
 - **Trạng thái:** **`PROPOSED`** (Đề xuất giải pháp, chờ Chủ dự án duyệt)
 - **Vấn đề kỹ thuật:**
   1. Payload `FoodRequest` hiện tại chứa trường `stockQuantity` tuyệt đối. Admin mở form sửa món từ lâu rồi submit sẽ vô tình ghi đè làm mất các đơn hàng vừa bán trong khoảng thời gian đó.
@@ -951,7 +951,7 @@ flowchart TD
 
 ---
 
-### `OD-03`: Đặc Tả Lock Anchor Trên User Cho Toàn Bộ Đường Ghi Giỏ Hàng & Checkout
+### `OD-03`: Đặc tả Lock Anchor trên User cho toàn bộ đường ghi giỏ hàng & checkout
 - **Trạng thái:** **`PROPOSED`** (Đề xuất giải pháp, chờ Chủ dự án duyệt)
 - **Vấn đề kỹ thuật:**
   1. `GET /api/cart` không tạo dòng mới trong `carts`. Khi một người dùng mới chưa có giỏ hàng gửi 2 request `POST /api/cart/items` đồng thời, cả 2 luồng cùng thấy chưa có giỏ và cùng gọi `INSERT INTO carts (user_id)`, dẫn đến lỗi đụng khóa duy nhất `uq_carts_user`.
@@ -966,7 +966,7 @@ flowchart TD
     $$\text{users (theo userId)} \longrightarrow \text{foods (sắp xếp strictly theo food\_id ASC)} \longrightarrow \text{orders / order\_items}$$
   - **Kiểm soát Timeout & Deadlock (Bỏ mọi tuyên bố an toàn tuyệt đối):**
     * Việc tuần tự hóa trên user row giúp giải quyết triệt để cuộc đua tạo giỏ đầu tiên và tranh chấp giỏ hàng của cùng một người dùng.
-    * Tuy nhiên, nếu nhiều request của cùng user dồn dập, các luồng sau sẽ xếp hàng chờ. Nếu thời gian chờ vượt quá `innodb_lock_wait_timeout` (mặc định 50s, nên cấu hình 5–10s cho web), MySQL sẽ ném ngoại lệ `LockTimeoutException` / `CannotAcquireLockException`.
+    * Tuy nhiên, nếu nhiều request của cùng user dồn dập, các luồng sau sẽ xếp hàng chờ. Nếu thời gian chờ vượt quá `innodb_lock_wait_timeout` (mặc định 50s, nên cấu hình 5 đến 10s cho web), MySQL sẽ ném ngoại lệ `LockTimeoutException` / `CannotAcquireLockException`.
     * Hệ thống không tuyên bố "loại bỏ hoàn toàn mọi deadlock" mà cam kết: **Bảo đảm thứ tự khóa nhất quán để triệt tiêu deadlock chu trình đã biết (C07), và bắt ngoại lệ timeout/deadlock chuyển đổi thành HTTP 409 có kiểm soát.**
 - **Hệ quả nếu không chốt:** Hai request thêm món đầu tiên của user mới sẽ gây sập lỗi HTTP 500 vi phạm Unique Constraint.
 
@@ -999,7 +999,7 @@ flowchart TD
 
 ---
 
-### `OD-05`: Chiến Lược Chuyển Đổi Sang Flyway Migration Cho Toàn Bộ Môi Trường
+### `OD-05`: Chiến lược chuyển đổi sang Flyway Migration cho toàn bộ môi trường
 - **Trạng thái:** **`PROPOSED`** (Đề xuất giải pháp, chờ Chủ dự án duyệt)
 - **Vấn đề kỹ thuật:**
   1. Hiện tại CSDL sử dụng `schema.sql` với `CREATE TABLE IF NOT EXISTS`, không có khả năng tự động thêm cột `version` hay ràng buộc `CHECK` cho database đã có dữ liệu.
@@ -1023,7 +1023,7 @@ flowchart TD
 
 ---
 
-### `OD-06`: Giới Hạn Của Hành Vi Retry Bằng `EMPTY_CART` & Hoãn Lại Idempotency-Key
+### `OD-06`: Giới hạn của hành vi retry bằng `EMPTY_CART` & hoãn lại Idempotency-Key
 - **Trạng thái:** **`DEFERRED`** (Đề xuất hoãn lại sang các pha sau, chờ Chủ dự án duyệt)
 - **Vấn đề kỹ thuật:**
   1. Trong Pha 1, khi checkout thành công, giỏ hàng bị xóa trong cùng transaction. Nếu client bị mất mạng và bấm đặt hàng lại, giỏ hàng đã rỗng khiến hệ thống trả về HTTP 400 `EMPTY_CART`.
@@ -1050,7 +1050,7 @@ flowchart TD
 | **`RSK-05`** | **Migration DDL thất bại giữa chừng trên MySQL** | Trung bình | High | Kiểm tra preflight dữ liệu trước khi migrate; MySQL có implicit commit nên phải chuẩn bị sẵn script rollback thủ công `U2__*.sql`. |
 | **`RSK-06`** | **Ngộ nhận 90 tests PASS là concurrency đã an toàn** | Cao | High | Duy trì 90 baseline tests làm lưới an toàn hồi quy, đồng thời bắt buộc vượt qua bộ kiểm thử `ConcurrencyCorrectnessTests` mới. |
 | **`RSK-07`** | **So sánh khập khiễng giữa Local và Kaggle** | Cao | High | Nghiêm cấm lấy số liệu local để so sánh với Kaggle; bài benchmark đối chứng cuối cùng phải chạy trên cùng điều kiện phần cứng Kaggle. |
-| **`RSK-08`** | **Rò rỉ Secret Keys hoặc Private Files lên Git** | Trung bình | Critical | Cấu hình `.git/info/exclude` bảo vệ vĩnh viễn các file `.pem`, `.agents/`, `.ai-local/`; chạy script secret scan trước khi tạo PR. |
+| **`RSK-08`** | **Rò rỉ Secret Keys hoặc Private Files lên Git** | Trung bình | Critical | Cấu hình `.git/info/exclude` bảo vệ vĩnh viễn các file `.pem` và các tệp ghi chú cục bộ; chạy script secret scan trước khi tạo PR. |
 
 ---
 
@@ -1059,7 +1059,7 @@ flowchart TD
 > [!IMPORTANT]
 > **Hoạt động benchmark tải trên Kaggle CPU thuộc Giai đoạn Đánh giá Hiệu quả Sau Triển Khai (Cổng G3)**. Tuyệt đối không chạy benchmark trong quá trình lập đặc tả và thiết kế.
 
-### Quy Trình Đo Đạc Định Lượng Sau Khi Code Hoàn Chỉnh:
+### Quy trình đo đạc định lượng sau khi code hoàn chỉnh:
 1. **Khóa mốc mã nguồn (Lock Versions):**
    - Bản đối chứng Pha 1: Tag `p1-frozen-for-phase2` (`510f6415`).
    - Bản cải tiến Pha 2: Commit cuối cùng của Pha 2 sau khi vượt qua Cổng G2 (100% tests PASS).
@@ -1113,7 +1113,7 @@ Ma trận dưới đây liên kết xuyên suốt từ Khiếm khuyết Pha 1 $\
 - [ ] Xem xét và phê duyệt `OD-06`: Phương án hoãn lại (Deferred) Idempotency-Key ở Pha 2.
 - [ ] Ký duyệt chuyển trạng thái tài liệu từ `READY_FOR_APPROVAL` sang `APPROVED_FOR_IMPLEMENTATION`.
 
-### 16.2. Checklist Dành Cho Kỹ Sư Phát Triển Trước Khi Code
+### 16.2. Checklist dành cho kỹ sư phát triển trước khi code
 - [ ] Đang làm việc trên nhánh `TungBeng`, mốc xuất phát từ tag `p1-frozen-for-phase2` (`510f6415`).
 - [ ] Chạy kiểm thử hồi quy ban đầu: `.\mvnw.cmd test` đạt chính xác **90/90 Tests PASS**.
 - [ ] Đọc và hiểu rõ 16 nhiệm vụ Backlog (`IMP-00` đến `IMP-15`) và sơ đồ phụ thuộc.
