@@ -212,7 +212,7 @@ Nếu giao thức khóa mới phát sinh hồi quy chức năng hoặc tranh ch�
 
 - **Yêu cầu Pha 2:** `REQ-P0-01` (Atomic Inventory Reservation), `REQ-P0-02` (Cart Concurrency & First-Cart Race), `REQ-P0-03` (Order Lifecycle & Single Refund), `REQ-P0-05` (Concurrency Error Handling).
 - **Bất biến nghiệp vụ:** `INV-01` ($stock \ge 0$), `INV-02` (No Overselling), `INV-03` (Atomic Checkout Rollback), `INV-04` (Single Cancellation Refund), `INV-05` (Valid State Machine), `INV-06` (No Cart Lost Update), `INV-07` (Single Checkout per Cart Snapshot), `INV-08` (Ownership & RBAC), `INV-10` (Clean Rollback + 409 Contract), `INV-11` (Audit Trail).
-- **Design Contracts:** `DC-01` đến `DC-08` trong `docs/phase2/PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md`.
+- **Tài liệu triển khai chi tiết:** xem [Báo cáo triển khai Pha 2](../PHASE2_IMPLEMENTATION_REPORT.md) và các ADR `ADR-001` đến `ADR-004`.
 
 ---
 

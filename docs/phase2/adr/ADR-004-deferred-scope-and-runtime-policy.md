@@ -24,7 +24,7 @@
 
 2. **Áp lực tinh chỉnh Tomcat / HikariCP / JVM (`IMP-14`, `F-14`):**
    - Trong `src/main/resources/application.yml`, `spring.jpa.open-in-view: false` **đã được cấu hình sẵn từ Pha 1** (`#L19`), nên không tính đây là đóng góp mới của Pha 2.
-   - `application.yml` hiện không ghi đè `server.tomcat.threads.max` hay `spring.datasource.hikari.maximum-pool-size` (theo `docs/phase2/00-handoff.md#L387`, cấu hình benchmark lịch sử trên Kaggle dùng `50 connections / 200 max threads` và `-Xms2g -Xmx6g`).
+   - `application.yml` hiện không ghi đè `server.tomcat.threads.max` hay `spring.datasource.hikari.maximum-pool-size` (theo `docs/phase2/benchmark-methodology.md` và `docs/phase2/baseline-manifest.md`, cấu hình benchmark trên Kaggle dùng `50 connections / 200 max threads` và `-Xms2g -Xmx6g`).
    - Kết quả profiling tại `docs/phase2/performance-baseline-report.md` (`B0`, `B3`) đã chứng minh điểm nghẽn chính làm bão hòa Kaggle 4 vCPU trong kịch bản `B0` là **CPU tính toán BCrypt cost=10** (~62.28 ms/lần tại `LoginService.login()`, chặn đứng `B3` ở 63.50 RPS), chứ chưa có bằng chứng cho thấy connection pool của HikariCP là nguyên nhân gốc rễ.
    - Nếu áp đặt ngay các con số "tỷ lệ vàng" theo suy đoán (ví dụ Tomcat `40`, Hikari `12`, heap `6GB`) trước khi sửa xong lỗi concurrency P0 và tối ưu read path P1, nhóm phát triển không thể cô lập tác động (`ablation`) và có nguy cơ tự gây nghẽn mới.
 
@@ -97,7 +97,7 @@
 ## 8. Related Requirements (Yêu cầu & Bất biến liên quan)
 
 - **Yêu cầu & Backlog:** `OD-06`, `IMP-08` (tài liệu OpenAPI trung thực), `IMP-13` (COULD - Deferred), `IMP-14` (COULD - Conditional), `IMP-15` (Benchmark & Ablation Study trên Kaggle CPU).
-- **Bất biến & Nguyên tắc:** Quy tắc 9 (`00-handoff.md`: độ đúng đắn > throughput, không hạ BCrypt cost), `INV-07` (Single Checkout per Cart Snapshot).
+- **Bất biến & Nguyên tắc:** Nguyên tắc ưu tiên độ đúng đắn dữ liệu hơn thông lượng thô và giữ nguyên chi phí BCrypt cost `10` (`docs/phase2/benchmark-methodology.md`), `INV-07` (Single Checkout per Cart Snapshot).
 
 ---
 

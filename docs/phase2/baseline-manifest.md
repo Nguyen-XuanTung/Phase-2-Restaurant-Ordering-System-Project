@@ -48,7 +48,7 @@ Tất cả các checksum được tính toán bằng thuật toán SHA-256 từ 
 | **schema.sql** | `src/main/resources/db/schema.sql` | `287A0B47C078386182FF1CCC691C7AB2D908E30FB0C578531D9E56F4EE7AA870` |
 | **seed.sql** | `src/main/resources/db/seed.sql` | `D8BC88C402E841484200A287309D039C073B0EB4DB4FD170D7520FF148A2621E` |
 | **openapi.yaml** | `src/main/resources/static/openapi.yaml` | `6A74C401E505FBBA3B90B82461D2B9695F313E440AEBEA7C0B0A824A0210E662` |
-| **00-handoff.md** | `docs/phase2/00-handoff.md` | `0228A40813DC35E7F40B4F37FF9F62FFB937326C21EE8FE00043861B121E27ED` |
+| **00-handoff.md (đã gỡ sau dọn dẹp)** | Tài liệu bàn giao ban đầu trước G0 (đã hợp nhất vào ADR và báo cáo triển khai) | `0228A40813DC35E7F40B4F37FF9F62FFB937326C21EE8FE00043861B121E27ED` |
 
 ---
 
