@@ -89,9 +89,9 @@
        - `chk_order_items_quantity`: `CHECK (quantity > 0)`
        - `chk_order_items_unit_price`: `CHECK (unit_price >= 0.00)`
      - Các chỉ mục được xác minh bằng chứng từ `IMP-10` (Mục 5.3).
-   - **Tài liệu khôi phục thủ công `U2__phase2_rollback.sql`** (lưu trong `docs/phase2/` hoặc thư mục tài liệu vận hành, không đặt vào đường dẫn quét tự động của Flyway Community):
+   - **Tài liệu khôi phục thủ công `U2__phase2_rollback_manual.sql`** (lưu tại [`docs/phase2/migrations/U2__phase2_rollback_manual.sql`](../migrations/U2__phase2_rollback_manual.sql), không đặt vào đường dẫn quét tự động của Flyway Community):
      - **Lưu ý quan trọng về MySQL DDL Implicit Commit:** Khác với PostgreSQL, MySQL 8.4 tự động implicit commit sau từng câu lệnh `ALTER TABLE` / `CREATE INDEX`. Nếu `V2` thất bại giữa chừng (ví dụ vi phạm `CHECK` do dữ liệu bẩn cũ), các `ALTER` trước đó đã được lưu vĩnh viễn và `flyway_schema_history` ghi trạng thái `success = 0`.
-     - Quy trình bắt buộc: (1) Chạy SQL preflight check xác nhận không có dòng vi phạm 5 `CHECK` trên DB hiện hữu; (2) Sao lưu `mysqldump` trước khi migrate; (3) Nếu lỗi, chạy `U2__phase2_rollback.sql` để gỡ phần DDL đã áp dụng rồi chạy `flyway repair` (hoặc restore dump).
+     - Quy trình bắt buộc: (1) Chạy SQL preflight check xác nhận không có dòng vi phạm 5 `CHECK` trên DB hiện hữu; (2) Sao lưu `mysqldump` trước khi migrate; (3) Nếu lỗi, chạy `U2__phase2_rollback_manual.sql` để gỡ phần DDL đã áp dụng rồi chạy `flyway repair` (hoặc restore dump).
 3. **Vận hành trên 4 ngữ cảnh môi trường:**
    - **Fresh DB (trống):** Flyway thực thi tuần tự `V1` $\to$ `V2`.
    - **Existing Phase 1 DB:** Cấu hình trong `application.yml`:
@@ -182,4 +182,13 @@
    - Kiểm tra Hibernate Statistics / SQL count khi gọi `GET /api/orders?page=0&size=1`, `size=20`, `size=50` và trang rỗng (`page=1000`): xác nhận **$\le 3$ SQL queries** (2 khi rỗng), **không xuất hiện log `HHH000104`**, đúng `totalElements`, đúng thứ tự `createdAt DESC, id DESC`, đúng quyền sở hữu `CUSTOMER` vs `EMPLOYEE_QUEUE`.
 3. **Index & Search Verification (`TC-20`):**
    - Lưu lại đầu ra `EXPLAIN ANALYZE` trên MySQL 8.4 trước và sau index trên dữ liệu D1/D2/D3.
-   - Xác minh tìm kiếm tiếng Việt có dấu và ký tự đặc biệt `%`, `_`, `!` giữ nguyên kết quả chính xác 100% như Pha 1.
+   - Xác minh tìm kiếm tiếng Việt có dấu và ký tự đặc biệt `%`, `_`, `!` giữ nguyên kết quả chính xác như Pha 1.
+
+---
+
+## 10. Ghi chú đối chiếu mã nguồn `HEAD`
+
+- `OrderRepository.findAllWithItemsByIds` giữ nguyên `order by o.createdAt desc, o.id desc` và `findPage` sắp xếp lại thực thể theo thứ tự `ids` từ Giai đoạn 1.
+- Đánh giá quy mô lớn `IMP-10` / `TC-20` (`EXPLAIN ANALYZE` trên tập dữ liệu `D1`, `D2`, `D3`) **chưa được thực hiện** trong repo hiện tại.
+- Trên tập dữ liệu nhỏ `seed.sql` (18 món ăn, 38 đơn hàng), `DatabaseMigrationAndQueryTests` xác nhận MySQL 8.4 thực tế chọn `key = fk_foods_category` cho truy vấn `foods` (chỉ mục `idx_foods_status_cat_id` nằm ở `possible_keys`) và chọn `idx_orders_user_status_created` / `idx_orders_status_type_created` kèm `Using filesort` cho truy vấn `orders`.
+- Rollback `U2` đã được bổ sung bước `CREATE INDEX fk_orders_user ON orders (user_id);` để tránh `ERROR 1553` trên MySQL 8.4 và được kiểm chứng Mục B qua JDBC trên `u2_rollback_test`.

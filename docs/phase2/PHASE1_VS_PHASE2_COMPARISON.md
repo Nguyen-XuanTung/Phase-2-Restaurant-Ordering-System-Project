@@ -15,7 +15,7 @@ Cả hai đợt đo Pha 1 (baseline commit `510f6415...`, tag `p1-frozen-for-pha
 - **CSDL:** MySQL 8.4.13 container `byteme-bench-mysql`, nạp lại trạng thái chuẩn bằng `scripts/reset-db.sql` trước các kịch bản ghi.
 - **JVM & Runtime:** Java 21, `-Xms1g -Xmx2g`, Spring Boot 3.5.16, HikariCP `maximum-pool-size = 50`, Tomcat `threads.max = 200`, `open-in-view: false`.
 - **Công cụ & Kịch bản k6:** 8 kịch bản `B0` đến `B7` trong `kaggle/script/benchmarks/` chạy qua `scripts/run-benchmarks.py`.
-- **Ghi chú phạm vi bản build của bộ số liệu `benchmarks-local/all_results.json`:** Số liệu `B0` đến `B7` dưới đây được đo trên bản Pha 2 sau các cổng G2/G3 (chốt giao thức đồng thời, Two-Stage Fetch và `CorrelationIdFilter`). Các chỉnh sửa hoàn thiện sau kiểm toán cuối (`CS-01`..`CS-06`: `findByIdForUpdate`/`saveChanges` ở đường quản trị món ăn của Admin và nhánh chẩn đoán `updated == 0` trong `reserveStock`, `OrderDto.withTransition`, `Phase1BaselineValidator`, chuẩn hóa log/thông điệp `GlobalErrors`) không thay đổi hot path đặt hàng thành công, giỏ hàng hay `GET /api/orders`.
+- **Ghi chú phạm vi bản build của bộ số liệu `benchmarks-local/all_results.json`:** Số liệu `B0` đến `B7` dưới đây được đo trên bản Pha 2 tại mốc `155f971`. Các commit tiếp theo (`c3f7ec2` bổ sung precondition quản trị món và nhánh `findByIdForUpdate`, `69a1a55` dọn `jjwt-*`/refactor 6 lớp Java, `5cf6aca` rút gọn `README.md`) không chạy lại bộ benchmark Local hay Kaggle.
 - **Ghi chú cách đọc cột `P99 / Max`:** Trong đầu ra mặc định của `k6 --summary-export`, trường `p(99)` không được xuất mặc định nên `scripts/run-benchmarks.py` lấy `max` khi thiếu `p(99)`. Vì vậy ở bảng Pha 2, giá trị `P99/Max` tương ứng giá trị `max_ms` trong `all_results.json` (khác với bảng Pha 1 vốn trích xuất thêm phân vị `p99` nếu có hoặc từ log). Số liệu gốc đầy đủ nằm tại [`docs/phase2/benchmarks-local/all_results.json`](benchmarks-local/all_results.json).
 
 ---
@@ -25,12 +25,12 @@ Cả hai đợt đo Pha 1 (baseline commit `510f6415...`, tag `p1-frozen-for-pha
 | Kịch bản | Pha 1 RPS | Pha 2 RPS | Pha 1 P50 (ms) | Pha 2 P50 (ms) | Pha 1 P95 (ms) | Pha 2 P95 (ms) | Pha 1 P99/Max (ms) | Pha 2 Max (ms) | Pha 1 Fail % | Pha 2 Fail % | Nhận xét kỹ thuật |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **B0** Historical Loop | 689.81 | **665.98** | 236.50 | **223.55** | 642.55 | **710.93** | 1,393.08 | 1,877.79 | 0.00% | **0.00%** | Nghẽn BCrypt 25% traffic ở 500 VUs (cả 2 pha cùng vượt ngưỡng 500ms) |
-| **B1** Menu Read (`GET /foods`) | 2,168.96 | **1,984.77** | 10.16 | **14.15** | 32.99 | **52.71** | 129.40 | 184.03 | 0.00% | **0.00%** | Đạt xa ngưỡng `p95 < 200ms`; chênh nhẹ do nhiễu CPU host & `CorrelationIdFilter` |
+| **B1** Menu Read (`GET /foods`) | 2,168.96 | **1,984.77** | 10.16 | **14.15** | 32.99 | **52.71** | 129.40 | 184.03 | 0.00% | **0.00%** | Đạt ngưỡng `p95 < 100ms` (`b1_menu_read.js`); chênh nhẹ do nhiễu CPU host & `CorrelationIdFilter` |
 | **B2** Search (`GET /foods/search`) | 1,629.59 | **1,607.73** | 7.28 | **7.79** | 14.76 | **17.10** | 52.50 | 51.18 | 0.00% | **0.00%** | Ổn định, `P95 = 17.10ms`, đạt mọi ngưỡng |
 | **B3** Auth (`POST /auth/token`) | 63.50 | **62.51** | 62.28 | **64.11** | 70.42 | **72.06** | 93.81 | 110.08 | 0.00% | **0.00%** | Giới hạn cứng CPU BCrypt cost=10 (giữ nguyên cho bảo mật) |
 | **B4** Cart Ops (`GET`/`POST`) | 766.86 | **558.30** | 8.93 | **10.49** | 18.29 | **133.51** | 144.97 | 262.68 | 2.75% | **2.78%** | **Đánh đổi chủ đích (`OD-03`)**: tuần tự hóa 100 VUs trên 3 user (xem Mục 4.1) |
 | **B5** Order List (`GET /orders`) | 740.19 | **744.58** | 11.52 | **11.10** | 17.40 | **16.75** | 59.25 | 61.52 | 0.00% | **0.00%** | Giảm SQL N+1 từ 16 xuống 3 `Com_select` (xem Mục 3) |
-| **B6** Checkout (`POST /orders`) | 165.76 | **157.20** | 7.90 | **10.66** | 12.86 | **17.15** | 393.96 | 125.70 | 47.55% | **47.78%** | Pha 1: 1 Deadlock 500 + 3,174 `400`; Pha 2: **0 `5xx`**, **2,986 `409`**, **32 `400`** |
+| **B6** Checkout (`POST /orders`) | 165.76 | **157.20** | 7.90 | **10.66** | 12.86 | **17.15** | 393.96 | 125.70 | 47.55% | **47.78%** | Pha 1: 1 HTTP `500` + 3,174 lỗi (`409` + `400` gộp chung); Pha 2: **0 `5xx`**, **2,986 `409`**, **32 `400`** |
 | **B7** Mixed Workload | 1,346.54 | **1,256.27** | 11.63 | **15.60** | 66.34 | **80.95** | 237.94 | 470.34 | 0.00% | **0.00%** | Đạt toàn bộ ngưỡng (`p95 = 80.95ms`, `fail = 0%`, 113,340 reqs) |
 
 ---
@@ -38,12 +38,12 @@ Cả hai đợt đo Pha 1 (baseline commit `510f6415...`, tag `p1-frozen-for-pha
 ## 3. Đối chiếu truy vấn N+1 (`B5`) và toàn vẹn thanh toán (`B6`)
 
 ### 3.1. Loại bỏ N+1 Query trên `GET /api/orders`
-Thử nghiệm đo trực tiếp trên `byteme-bench-mysql` với `GET /api/orders?page=0&size=20` (50 request warm, trả về 5 đơn hàng):
+Thử nghiệm đo trực tiếp trên `byteme-bench-mysql` với `GET /api/orders?page=0&size=20`:
 
-| Chỉ số MySQL | Pha 1 (Lazy Load `Order.items`) | Pha 2 (Two-Stage Fetching) | Mức cải thiện |
+| Chỉ số MySQL | Pha 1 (`6816a78`, 1 req chưa warm) | Pha 2 (`155f971`, 50 req warm) | Lưu ý phương pháp đo |
 | :--- | :---: | :---: | :--- |
-| **MySQL `Questions` / request** | **16.00** | **8.00** (Net) | Giảm **50%** tổng câu lệnh giao thức/DB |
-| **Net `Com_select` / request** | 7+ (tăng $O(N)$ theo số đơn/trang) | **3.00** ($O(1)$ cố định) | Loại bỏ $N$ truy vấn `order_items` |
+| **MySQL `Questions` / request** | **16** (raw, chưa trừ lệnh CLI) | **8.00** (`Net Questions`) | Con số `16` của Pha 1 bao gồm ~4 câu `SHOW GLOBAL STATUS` CLI nên không thể so sánh trực tiếp 1:1; chuẩn so sánh hiệu chuẩn xem mục Kaggle (`12.0 -> 8.0`) |
+| **Net `Com_select` / request** | Tăng $O(N)$ theo số đơn/trang | **3.00** ($O(1)$ cố định) | Trên Kaggle hiệu chuẩn: **`7.0 -> 3.0`** (`-57.1%`) |
 | **Cảnh báo `HHH000104`** | Không dùng `JOIN FETCH` | **0 cảnh báo** | Không phân trang trên RAM |
 
 Lưu ý: Trên dữ liệu seed chỉ có 5 đơn nên độ trễ HTTP tổng thể của `B5` gần tương đương (`17.40ms` $\to$ `16.75ms`), nhưng việc triệt tiêu tăng trưởng $O(N)$ theo kích thước trang bảo đảm khi trang có 50 đến 100 đơn thì số câu SQL vẫn giữ nguyên ở **3**.
@@ -55,19 +55,19 @@ Trong `b6_checkout.js` (20 VUs trong 40s, sử dụng 3 khách hàng `an`, `binh
 | :--- | :---: | :---: | :---: |
 | **Tổng HTTP requests** | 6,677 | 6,317 | 6,325 |
 | **Đơn tạo thành công (`201 Created`)** | 162 | 139 | **166** |
-| **Từ chối hết hàng (`409 Conflict`)** | Không rõ tách biệt | **2,986** | **2,992** |
-| **Từ chối giỏ rỗng (`400 EMPTY_CART`)** | 3,174 | **32** | **3** |
-| **Lỗi Deadlock / Server Error (`5xx`)** | **1 (InnoDB Deadlock 1213)** | **0 (`checks = 100.00%`)** | **0 (`checks = 100.00%`)** |
+| **Từ chối hết hàng (`409 Conflict`)** | Gộp chung vào `checkout_errors` (với `400`) | **2,986** | **2,992** |
+| **Từ chối giỏ rỗng (`400 EMPTY_CART`)** | Tổng cộng `409` + `400` = **3,174** (không tách trong script Pha 1) | **32** | **3** |
+| **Lỗi máy chủ HTTP `5xx`** | **1** (ở `6816a78`, không đủ bằng chứng kết luận `1213` vì `GlobalErrors` đã ánh xạ `1213` sang `409`) | **0 (`checks = 100.00%`)** | **0 (`checks = 100.00%`)** |
 | **Kiểm toán DB sau chạy** | Không khóa tuần tự | Không áp dụng | `total_orders = 174` (`8+166`), `neg_stock_count = 0` |
 
-Kiểm toán tồn kho chi tiết trên 5 món mục tiêu sau đợt B6 Conservation Run chứng minh bảo toàn 100%:
+Kiểm toán tồn kho chi tiết trên 5 món mục tiêu sau đợt B6 Conservation Run chứng minh bảo toàn `275/275` đơn vị:
 - Món `14`: `45` (tồn) + `35` (đã bán) = `80`
 - Món `15`: `0` (tồn) + `30` (đã bán) = `30`
 - Món `16`: `7` (tồn) + `38` (đã bán) = `45`
 - Món `17`: `35` (tồn) + `35` (đã bán) = `70`
 - Món `18`: `17` (tồn) + `33` (đã bán) = `50`
 
-Đặc biệt, ở Pha 1 có **3,174 lỗi `400 EMPTY_CART`** vì các VU dùng chung 3 tài khoản khách tranh chấp giỏ hàng không có khóa tuần tự, dẫn đến một luồng vừa dọn giỏ thì luồng khác checkout trúng giỏ rỗng. Ở Pha 2, nhờ Lock Anchor `users` (`OD-03`), mỗi cặp `addToCart -> checkout` của một tài khoản được tuần tự hóa sạch sẽ: chỉ còn **3** đến **32** trường hợp `EMPTY_CART` khi hai VU trùng tài khoản đan xen nhau, còn lại chuyển sang kiểm tra tồn kho nguyên tử và nhận `409 INSUFFICIENT_STOCK` sau khi hết hàng.
+Ở kịch bản `b6_checkout.js` của Pha 1 cục bộ (`6816a78`), mọi phản hồi `409` và `400` đều bị gom vào một biến `checkout_errors = 3,174`, nên con số `3,174` không phải toàn bộ là `400 EMPTY_CART`. Sang Pha 2, bộ đếm tách riêng rõ ràng chỉ còn `3` đến `32` trường hợp `400 EMPTY_CART`, còn lại là `409 INSUFFICIENT_STOCK` sau khi tồn kho chạm đáy. Ngoài ra, trong tệp tổng hợp `all_results.json` của benchmark Local, trường `p99_ms` đã bị ghi nhầm bằng `max_ms` (`1877.792 ms` ở `B0`, trong khi `B0_summary.json` thực tế đạt ngưỡng `p(99) < 1200`).
 
 ---
 
@@ -81,9 +81,8 @@ Kiểm toán tồn kho chi tiết trên 5 món mục tiêu sau đợt B6 Conserv
    - Ở Pha 2, `OD-03` sử dụng `UserRepository.lockIdForUpdate(userId)` khóa dòng `users` làm SQL đầu tiên trong giao dịch ghi giỏ hàng. Khi ~33 VUs cùng sửa giỏ của một tài khoản cùng lúc, các request phải **xếp hàng tuần tự** trên khóa dòng `users` đó, làm P95 tăng lên `133.51ms` (vẫn nằm dưới ngưỡng `p(95) < 300ms` của `b4_cart.js`).
    - Lưu ý: Trên thực tế sản phẩm với hàng trăm khách hàng khác nhau (`userId` phân tán), các giao dịch khóa trên các dòng `users` khác nhau nên **không tranh chấp chéo lẫn nhau**.
 2. **Vì sao `B4` có tỷ lệ `http_req_failed = 2.78%` (936 / 33,627)?**
-   Phân tích trực tiếp mã nguồn [`b4_cart.js`](../../kaggle/script/benchmarks/b4_cart.js#L47-L59) và `seed.sql` xác nhận nguyên nhân nằm ở **dữ liệu kịch bản test, không phải lỗi concurrency**:
-   - 50% số iteration gọi `POST /api/cart/items` với `const foodId = Math.floor(Math.random() * 18) + 1;`.
-   - Trong `seed.sql`, món ăn ID **`12` (`Bánh flan`)** có trạng thái **`INACTIVE`** (`Đã ngừng bán`).
+   Phân tích bản `b4_cart.js` gốc ở đợt chạy Local Pha 1 (`6816a78`) và `seed.sql` cho thấy tỷ lệ `2.75%` lỗi không phải lỗi concurrency:
+   - Script `b4_cart.js` cục bộ cũ sinh ngẫu nhiên `Math.floor(Math.random() * 18) + 1` (trúng món ID `12` đang `INACTIVE` trong `seed.sql` và bị trả `409 FOOD_UNAVAILABLE`). Trong bản [`b4_cart.js`](../../kaggle/script/benchmarks/b4_cart.js) trên `HEAD` dùng cho bộ đối chứng Kaggle sau đó, danh sách đã được thu hẹp về 17 món `ACTIVE` (`ACTIVE_FOOD_IDS`), nên tỷ lệ lỗi Kaggle `B4` của Pha 1 chỉ còn `0.01%` (từ `3` lỗi `1062 Duplicate entry`).
    - Theo đúng quy tắc nghiệp vụ `FoodService.getAvailableFood()`, thêm món `INACTIVE` vào giỏ bị từ chối với HTTP `409 FOOD_UNAVAILABLE` (mà k6 tính là `http_req_failed`).
    - Xác suất kỳ vọng lý thuyết là $0.50 \times \frac{1}{18} = 2.778\%$, khớp sát với thực đo **2.78%** (936 / 33,627 trong Pha 2; 2.75% trong Pha 1).
 
@@ -98,7 +97,7 @@ Trong `application.yml`, ứng dụng giữ nguyên cấu hình mặc định c�
 
 ## 5. Kết quả thực nghiệm trên Kaggle Cloud CPU (`DONE`)
 
-Bên cạnh môi trường cục bộ, cả hai bản build **`application-phase1.jar`** (`SHA-256: 14ee56eadd1b0dcfb799ae2468d97618fb5184800c61f60097096093ba7141d3`, từ tag `p1-frozen-for-phase2`) và **`application-phase2.jar`** (`SHA-256: 2ac410953e9cde7c0236d9a14b28edb6cdd29abed64929582e19c05ba40993c0`, đóng gói tại commit `155f97146565fff4924b51867ef90eae44804065`) đã được chạy đối chứng tuần tự trên cùng một máy ảo **Kaggle Cloud CPU** (`tungbeng/byteme-phase-2-benchmark`, Version 1, dataset riêng tư `tungbeng/byteme-phase2-benchmark-dataset`). Các đợt hoàn thiện mã nguồn sau đó tại commit `c3f7ec2e57f54ca4a20cd257880e8c38845d635d` (JAR kiểm thử cục bộ `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`) và đợt làm sạch hiện tại không chạy lại trên Kaggle:
+Bên cạnh môi trường cục bộ, cả hai bản build **`application-phase1.jar`** (`SHA-256: 14ee56eadd1b0dcfb799ae2468d97618fb5184800c61f60097096093ba7141d3`, từ tag `p1-frozen-for-phase2`) và **`application-phase2.jar`** (`SHA-256: 2ac410953e9cde7c0236d9a14b28edb6cdd29abed64929582e19c05ba40993c0`, đóng gói tại commit `155f97146565fff4924b51867ef90eae44804065`) đã được chạy đối chứng tuần tự trên cùng một máy ảo **Kaggle Cloud CPU** (`tungbeng/byteme-phase-2-benchmark`, Version 1, dataset riêng tư `tungbeng/byteme-phase2-benchmark-dataset`). Các đợt hoàn thiện sau đó tại commit `c3f7ec2e57f54ca4a20cd257880e8c38845d635d` (JAR kiểm thử cục bộ `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`), `69a1a55` (dọn `jjwt-*`, JAR `99954A7166DA922303AF8730F484C5B10D2191BE5646B3185FD5CE516B9507CE`) và `5cf6aca` (rút gọn `README.md`) không chạy lại trên Kaggle:
 
 - **Phần cứng và Phần mềm (`kaggle_environment_manifest.json`):** `4 vCPU AMD EPYC 7B12`, `32,869,296 kB` RAM (xấp xỉ `31.35 GiB`), `Ubuntu 24.04.5 LTS` (`Linux-6.18.55+-x86_64`), `OpenJDK 21.0.13.1` (`-Xms2g -Xmx6g`), `MySQL 8.0.46`, `k6 v0.56.0` (bật đủ `--summary-trend-stats` có `p(99)`), biến môi trường HikariCP max `50`, Tomcat max `200`, BCrypt cost `10`.
 - **Khác biệt có kiểm soát của `b4_cart.js` trên Kaggle:** Để đo thuần hiệu năng tranh chấp khóa giỏ hàng mà không nhiễu bởi món `12` (`INACTIVE`), `b4_cart.js` trong gói dataset Kaggle đã cố định danh sách `17` món `ACTIVE` cho cả Pha 1 và Pha 2 (`0%` lỗi giả từ món `INACTIVE`). Vì vậy tỷ lệ lỗi `B4` trên Kaggle phản ánh thuần lỗi cạnh tranh thật (so với tỷ lệ `2.78%` có chủ đích của bản local cũ).
@@ -113,7 +112,7 @@ Bên cạnh môi trường cục bộ, cả hai bản build **`application-phase
 | **B3** Auth Token | 29.33 | **29.28** | 147.22 | 146.74 | 421.03 | **421.71** | 460.96 | 474.88 | 0.00% | **0.00%** | Trần CPU cứng của BCrypt cost=10 trên 4 vCPU (exit `0`) |
 | **B4** Cart Ops | 625.71 | **274.23** | 20.17 | 54.09 | 55.02 | **397.10** | 74.03 | 470.90 | 0.01% | **0.00%** | P1 gặp **3 lỗi `Duplicate entry`** `uq_cart_items_cart_food`; P2 **0 lỗi (`checks 100%`)**, đánh đổi P95 > 300ms (exit `99`) vì 100 VUs xếp hàng trên 3 khóa `users` |
 | **B5** Order List | 626.73 | **657.11** | 11.19 | **9.92** | 67.65 | **54.58** | 94.66 | **83.23** | 0.00% | **0.00%** | **Cải thiện đồng loạt**: +4.8% RPS, -19.3% P95, -12.1% P99; giảm SQL N+1 `7 -> 3` |
-| **B6** Checkout Race | 154.69 | **118.24** | 10.75 | 25.48 | 28.14 | **70.94** | 34.95 | 89.97 | 47.89% | **47.18%** | P1 phát sinh **7 lỗi HTTP `5xx`** (khóa lạc quan Hibernate trên `CartItem` chưa ánh xạ) và **bán lố +8 suất**; P2 **0 `5xx`**, **0 `EMPTY_CART`**, bảo toàn kho 100% |
+| **B6** Checkout Race | 154.69 | **118.24** | 10.75 | 25.48 | 28.14 | **70.94** | 34.95 | 89.97 | 47.89% | **47.18%** | P1 phát sinh **7 lỗi HTTP `5xx`** trên `/orders` (+2 `500` & 1 `409` trên `/cart/items`), **5 deadlock `1213`** trong `409` và **bán lố +8 suất**; P2 **0 `5xx`**, **0 `EMPTY_CART`**, bảo toàn `275/275` |
 | **B7** Mixed Workload | 514.91 | **504.10** | 55.30 | 57.73 | 347.55 | **424.33** | 1,708.81 | **1,632.43** | 0.00% | **0.00%** | Đạt toàn bộ ngưỡng k6 (`checks 100%`, exit `0`, 45,510 reqs) |
 
 ![Biểu đồ RPS Kaggle CPU](../../kaggle/results/phase2-final-kaggle/rps_comparison.png)
@@ -129,7 +128,7 @@ Bên cạnh môi trường cục bộ, cả hai bản build **`application-phase
    - **Net `Questions`/req:** giảm từ `12.0` xuống **`8.0`** (-33.3%).
    - **Pagination Audit (`b5_pagination_audit`):** 5/5 tiêu chí đạt (`emp_total_elements_eq_5=true`, `emp_disjoint_pages` `[1008, 1001]` và `[1002, 1003]`, đúng `createdAt DESC`, đúng quyền sở hữu `userId=4`, đầy đủ `items`).
 2. **`B6` Checkout Conservation Audit (20 VUs, 40s, 3 user, 5 món `14..18` tổng tồn 275):**
-   - **Pha 1 (`inventory_conserved: false`):** `133` `201 Created` (`3.283/s`), `2,972` `409`, `2` `400 EMPTY_CART`, **`7` phản hồi HTTP `5xx`** (`checks = 99.77%`), `Innodb_row_lock` = `453 waits / 5,404 ms`. Khác với 1 lỗi MySQL Deadlock `1213` ở lần đo Local `B6`, đối chiếu `server_phase1.log` trên Kaggle xác nhận 7 phản hồi `5xx` này là `ObjectOptimisticLockingFailureException` (`StaleObjectStateException` trên `CartItem` khi các luồng xóa giỏ đồng thời, được `b6_checkout.js` đếm chung vào biến `checkout_deadlocks` cho mọi `status >= 500`). Tổng `tồn cuối + đã bán` của 5 món `14..18` đạt **`283`** so với tồn ban đầu `275` (**bán lố `+8` suất**: món 15 `0+32=32/30`, món 16 `22+24=46/45`, món 17 `41+33=74/70`, món 18 `30+21=51/50`).
+   - **Pha 1 (`inventory_conserved: false`):** `133` `201 Created` (`3.283/s`), `2,972` `409`, `2` `400 EMPTY_CART`, **`7` phản hồi HTTP `5xx`** (`checks = 99.77%` ở các kiểm tra `/orders`), `Innodb_row_lock` = `453 waits / 5,404 ms`. Đối chiếu `server_phase1.log` xác nhận `7` lỗi HTTP `500` tại `POST /api/orders` là `ObjectOptimisticLockingFailureException` / `StaleObjectStateException` trên `CartItem` (không có `@Version` ở Pha 1, được `b6_checkout.js` đếm vào tên biến gây hiểu nhầm `checkout_deadlocks`); ngoài ra còn `2` lỗi HTTP `500` và `1` lỗi `409` (`1062`) ở bước `POST /api/cart/items` bị script k6 bỏ qua check (cộng thành `2,984` = `http_req_failed`), và `5` lỗi MySQL `1213` thực sự tại `POST /api/orders` đã bị ánh xạ vào nhóm `409`. Tổng `tồn cuối + đã bán` của 5 món `14..18` đạt **`283`** so với tồn ban đầu `275` (**bán lố `+8` suất**: món 15 `0+32=32/30`, món 16 `22+24=46/45`, món 17 `41+33=74/70`, món 18 `30+21=51/50`).
    - **Pha 2 (`inventory_conserved: true`):** **`133` `201 Created` (`3.278/s`, giữ nguyên sản lượng đơn hợp lệ)**, `2,251` `409`, **`0` `400 EMPTY_CART`**, **`0` `5xx`** (`checks = 100.00%`, `4,768/4,768`), `total_orders = 141` (`8+133`), `neg_stock_count = 0`, bảo toàn chính xác cả 5 món (`14: 55+25=80`, `15: 0+30=30`, `16: 13+32=45`, `17: 49+21=70`, `18: 23+27=50`). Chi phí tuần tự hóa phản ánh minh bạch qua `Innodb_row_lock` = `3,290 waits / 83,442 ms` và `server_phase2.log` sạch lỗi nghiệp vụ hoặc deadlock.
 
 *(Lưu ý ngưỡng k6 trên Kaggle: `KernelWorkerStatus.COMPLETE` xác nhận quy trình benchmark thực thi hoàn chỉnh không lỗi hạ tầng, không đồng nghĩa mọi kịch bản đều vượt qua ngưỡng độ trễ; trên 4 vCPU dùng chung, `B0`, `B1` và `B4` trả `k6_exit_code = 99` vì `p(95)` vượt ngưỡng thiết lập trong script k6.)*

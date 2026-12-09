@@ -1,6 +1,9 @@
 # BYTEME PHA 2: ĐẶC TẢ YÊU CẦU VÀ THIẾT KẾ HỆ THỐNG HOÀN CHỈNH
 ## Performance- and Concurrency-Improved Layered Monolith
 
+> [!NOTE]
+> **Tài liệu lịch sử trước Cổng G0:** Đặc tả này được lập trước khi chốt thiết kế `ADR-001`..`ADR-004` và triển khai mã nguồn Pha 2. Các tên lớp/phương thức hoặc phương án thiết kế đã thay đổi trong implementation thực tế (ví dụ `UserRepository.lockIdForUpdate`, `OrderRepositoryImpl`, `FoodRepositoryImpl`, `Idempotency-Key` ở trạng thái `DEFERRED`, kết quả `EXPLAIN ANALYZE` `D1`..`D3` chưa thực hiện); đối chiếu hiện trạng mã nguồn tại [`PHASE2_IMPLEMENTATION_REPORT.md`](PHASE2_IMPLEMENTATION_REPORT.md).
+
 > **Tài liệu kỹ thuật:** Đặc tả yêu cầu & thiết kế kiến trúc Pha 2 (Master Specification, Source of Truth)
 > **Dự án:** ByteMe: Restaurant Ordering System Backend
 > **Repository:** `Nguyen-XuanTung/Phase-2-Restaurant-Ordering-System-Project`

@@ -1,4 +1,4 @@
-# ByteMe – Restaurant Ordering System
+# ByteMe: Restaurant Ordering System
 
 ByteMe là backend REST API đặt món cho một nhà hàng, hỗ trợ quản lý thực đơn, giỏ hàng và vòng đời đơn hàng cho ba vai trò tách biệt. Dự án giữ nguyên kiến trúc phân tầng và 18 endpoint từ Phase 1. Trọng tâm Phase 2 là xử lý tranh chấp đồng thời, chuẩn hóa migration cơ sở dữ liệu, tối ưu truy vấn đọc danh sách đơn và gia cố bảo mật xác thực.
 
@@ -17,7 +17,7 @@ Hệ thống hỗ trợ hai hình thức đặt món: `DINE_IN` ăn tại bàn k
 
 ## 2. Core Features
 
-Đối chiếu giữa [Project KTPM.md](docs/Project%20KTPM.md), bốn controller và [openapi.yaml](src/main/resources/static/openapi.yaml) xác nhận hệ thống triển khai đúng 18 use case tương ứng 18 endpoint:
+Đối chiếu giữa [Project KTPM.md](docs/Project%20KTPM.md), bốn controller và [openapi.yaml](src/main/resources/static/openapi.yaml) xác nhận hệ thống giữ 18 use case trên 18 endpoint (Pha 2 bổ sung header `ETag`/`If-Match`, `X-Correlation-Id` và mã lỗi `413`/`428`/`429 REGISTER_RATE_LIMITED`):
 
 | Nhóm chức năng | Actor | Trách nhiệm chính | Số endpoint |
 | :--- | :--- | :--- | :---: |
@@ -52,7 +52,7 @@ flowchart LR
     Repo --> DB[("MySQL 8.4")]
 ```
 
-- Bảo mật và truy vết: `CorrelationIdFilter` gắn `X-Correlation-Id`; `SecurityConfiguration` tách hai chuỗi lọc cho `LoginIpFilter` tại `/api/auth/*` và xác thực JWT `RS256` kèm phân quyền cho các API còn lại.
+- Bảo mật và truy vết: `CorrelationIdFilter` gắn `X-Correlation-Id`; `SecurityConfiguration` tách hai chuỗi lọc cho `LoginIpFilter` (chỉ kiểm tra `/api/auth/token` và `/api/auth/register`) cùng xác thực JWT `RS256` có sẵn từ Pha 1 và phân quyền cho các API còn lại.
 - `controller`: tiếp nhận HTTP/JSON, kiểm tra `@Valid`, xử lý `ETag` cùng `If-Match` và ánh xạ lỗi thống nhất qua `AuthErrors`, `GlobalErrors`.
 - `service`: chứa quy tắc nghiệp vụ, ranh giới `@Transactional` và chuyển sang DTO bất biến trước khi đóng giao dịch vì `open-in-view` đã tắt.
 - `repository`: đóng gói truy vấn JPQL, cập nhật SQL nguyên tử, khóa dòng bi quan và đồng bộ L1 cache qua `PersistenceContextSync`.
@@ -91,13 +91,13 @@ stateDiagram-v2
 
 ## 6. Testing & Benchmark
 
-Chiến lược kiểm thử kết hợp kiểm thử đơn vị, lát cắt `@WebMvcTest`, ArchUnit, kiểm thử tích hợp và đồng thời trên MySQL 8.4 qua Testcontainers cùng kiểm thử đầu cuối trên Docker Compose. Theo [PHASE2_TEST_REPORT.md](docs/phase2/PHASE2_TEST_REPORT.md), bản mã nguồn sau đợt hoàn thiện ghi nhận 123/123 Maven tests đạt trên 14 lớp kiểm thử, gồm 13 ca đồng thời `C01` đến `C13` trong [ConcurrencyCorrectnessTests.java](src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java), 5 quy tắc ArchUnit và 211/211 kiểm tra đầu cuối qua `scripts/test-endpoints.py`.
+Chiến lược kiểm thử kết hợp kiểm thử đơn vị, `@WebMvcTest`, ArchUnit (bảo vệ tầng `..service..`), kiểm thử tích hợp và đồng thời trên MySQL 8.4 qua Testcontainers cùng kiểm thử đầu cuối Docker Compose. Theo [PHASE2_TEST_REPORT.md](docs/phase2/PHASE2_TEST_REPORT.md), trên `HEAD` (`5cf6aca`) ghi nhận `123/123` Maven tests trên 14 lớp kiểm thử (gồm 13 ca `C01` đến `C13` trong [ConcurrencyCorrectnessTests.java](src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java), 5 quy tắc ArchUnit) và `7/7` unit test reset DB; bộ `211/211` kiểm tra đầu cuối qua `scripts/test-endpoints.py` được chạy ở mốc `c3f7ec2` (chưa chạy lại sau `69a1a55`).
 
 Số liệu benchmark dưới đây lấy từ phiên đo đối chứng Kaggle Cloud CPU trên `4 vCPU AMD EPYC 7B12`, `31.35 GiB` RAM, Ubuntu `24.04.5`, OpenJDK `21.0.13.1`, MySQL `8.0.46`, `k6 v0.56.0` với `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50` cho cả hai pha trong khi mặc định `application.yml` là `10`. Kết quả đối chiếu Phase 1 commit `510f641` với Phase 2 commit `155f971`, chưa đo lại trên các commit mới hơn `c3f7ec2` và `69a1a55`.
 
 | Kịch bản | Phase 1 tại `510f641` | Phase 2 tại `155f971` | Đánh giá và trade-off |
 | :--- | :--- | :--- | :--- |
-| `B6` Checkout đồng thời, 20 VUs, 40s, tổng 275 suất | 133 đơn `201`, tồn kho lệch `+8` đơn vị, 7 lỗi HTTP `5xx`, P95 28.14 ms | 133 đơn `201`, bảo toàn 275/275 đơn vị, 0 lỗi HTTP `5xx`, P95 70.94 ms | Bảo toàn tồn kho và loại bỏ 7 lỗi `5xx` xuất phát từ xung đột khóa lạc quan trên `CartItem` chưa ánh xạ, không phải deadlock MySQL; đổi lại P95 tăng 152.1% và InnoDB lock time tăng từ 5,404 ms lên 83,442 ms. |
+| `B6` Checkout đồng thời, 20 VUs, 40s, tổng 275 suất | 133 đơn `201`, lệch `+8` suất (`283/275`), 7 lỗi `500` ở `/orders` (+2 `500` ở `/cart/items`) và 5 deadlock `1213` ánh xạ `409`, P95 28.14 ms | 133 đơn `201`, bảo toàn 275/275 đơn vị, 0 lỗi HTTP `5xx`, P95 70.94 ms | Bảo toàn tồn kho; đối chiếu `server_phase1.log` cho thấy 7 lỗi `500` ở `/orders` và 2 `500` ở `/cart/items` đến từ khóa lạc quan `CartItem` không có `@Version` (5 deadlock `1213` thực tế nằm trong `409`); đổi lại P95 tăng 152.1% và InnoDB lock time tăng từ 5,404 ms lên 83,442 ms. |
 | `B5` Danh sách đơn `GET /api/orders`, 100 VUs, 60s | 7.0 SELECT/req, 626.73 RPS, P95 67.65 ms | 3.0 SELECT/req, 657.11 RPS, P95 54.58 ms | Giảm 57.1% số câu SELECT/req, tăng 4.8% RPS và giảm 19.3% P95 trong điều kiện đã đo; đạt ngưỡng k6. |
 | `B4` Giỏ hàng hotspot, 100 VUs trên 3 tài khoản, 60s | 625.71 RPS, P95 55.02 ms, 3 lỗi trùng khóa `cart_items`, exit `0` | 274.23 RPS, P95 397.10 ms, 0 lỗi trên 16,535 req, exit `99` | Hết lỗi cạnh tranh nhưng có regression rõ dưới tải hotspot: giảm 56.2% RPS, tăng 621.7% P95 và vượt ngưỡng k6 `P95 < 300 ms`. |
 | `B7` Tải hỗn hợp, 200 VUs, 90s, không gồm checkout | 514.91 RPS, P95 347.55 ms, 0.00% lỗi, exit `0` | 504.10 RPS, P95 424.33 ms, 0.00% lỗi, exit `0` | Giảm nhẹ 2.1% RPS và tăng 22.1% P95; đạt toàn bộ ngưỡng k6 khi tỷ lệ ghi giỏ là 5%. |
@@ -162,7 +162,7 @@ python -X utf8 scripts/test-endpoints.py
 
 - Đã triển khai: 18 endpoint cho một nhà hàng, kiểm soát đồng thời trên MySQL 8.4, hợp đồng `ETag` cùng `If-Match` cho thực đơn, Flyway `V1` đến `V2` kèm rollback `U2`, truy vấn hai giai đoạn và ánh xạ lỗi kèm `X-Correlation-Id`.
 - Chưa triển khai: `Idempotency-Key` cho `POST /api/orders` đang hoãn theo [ADR-004](docs/phase2/adr/ADR-004-deferred-scope-and-runtime-policy.md), đa chi nhánh, cổng thanh toán trực tuyến, phí giao hàng, thuế, mã giảm giá, refresh token hoặc thu hồi JWT, và đo lại Kaggle trên bản JAR sau commit `155f971`.
-- Hạn chế kỹ thuật hiện tại: khóa neo `users` gây giảm thông lượng dưới tải hotspot `B4`; `LoginRateLimiter` lưu trên RAM một tiến trình và bỏ qua `X-Forwarded-For`; trang HTML của Swagger UI chưa có `Content-Security-Policy` theo [security-report.md](docs/security-report.md) quét ở commit `e163fbbf`.
+- Hạn chế kỹ thuật hiện tại: khóa neo `users` làm tăng độ trễ dưới tải hotspot `B4`; `LoginRateLimiter` lưu trên RAM một tiến trình và bỏ qua `X-Forwarded-For`; chưa đo `EXPLAIN ANALYZE` quy mô lớn `D1`..`D3` (trên 18 món MySQL 8.4 chọn `fk_foods_category` thay vì `idx_foods_status_cat_id`); và các cảnh báo OWASP ZAP (gồm thiếu `Content-Security-Policy` Swagger UI) theo [security-report.md](docs/security-report.md) từ mốc `e163fbbf` trước Pha 2 chưa được quét lại.
 - Hướng phát triển tương lai: bổ sung bảng `idempotency_records` cho checkout, tối ưu cộng dồn giỏ hàng bằng `INSERT ... ON DUPLICATE KEY UPDATE`, chuyển rate limiter sang kho dùng chung khi chạy nhiều bản sao và tắt hoặc bảo vệ Swagger UI trên môi trường công khai.
 
 Tài liệu chuyên sâu trong repository:

@@ -109,3 +109,11 @@
 2. **Cho `IMP-14`:**
    - Sau `IMP-12`, thu thập Actuator metrics (`hikaricp.*`, `tomcat.*`), JFR và MySQL metrics trên baseline mới.
    - Nếu không có bằng chứng nghẽn pool/thread, ghi nhận kết luận giữ nguyên cấu hình mặc định kèm số liệu đo làm bằng chứng tại báo cáo cuối kỳ; nếu có bằng chứng nghẽn, thực hiện sweep từng biến và lưu đủ manifest/CSV trước khi giữ cấu hình mới.
+
+---
+
+## 10. Ghi chú đối chiếu mã nguồn `HEAD`
+
+- `IMP-13` (`Idempotency-Key`) tiếp tục giữ trạng thái `DEFERRED`; hành vi `400 EMPTY_CART` khi retry sau timeout đã được ghi nhận trong `openapi.yaml` và kiểm chứng ở ca `C09` (`ConcurrencyCorrectnessTests`).
+- Trong `application.yml`, cấu hình giữ HikariCP `maximum-pool-size = 10` và Tomcat `threads.max = 200`; tuy nhiên cả hai đợt benchmark đối chứng Local và Kaggle (`155f971`) đều truyền biến môi trường `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`.
+- Không có vòng thử nghiệm sweep tham số hay dữ liệu Actuator/JFR được lưu trong repo, nên `IMP-14` mới dừng ở mức phân tích nhật ký và lỗi kết nối dưới cấu hình benchmark.

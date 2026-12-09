@@ -3,7 +3,7 @@
 - **Tên đề tài:** Thiết kế, Xây dựng và Tối ưu hóa Độ tin cậy Đồng thời cho Backend Hệ thống Đặt đồ ăn Một Nhà hàng (`ByteMe`)
 - **Nền tảng công nghệ:** Java 21 LTS, Spring Boot 3.5.16, MySQL 8.4 (InnoDB), Spring Data JPA / Hibernate 6, Flyway, Spring Security (JWT RS256)
 - **Nhánh phát triển:** `TungBeng` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
-**Trạng thái xác minh:** Toàn bộ kiểm thử tự động (123/123 Maven tests, 211/211 API black-box trên Docker Compose, 7/7 `test_reset_database.py`) đều đạt trên mã nguồn hoàn thiện; bộ benchmark cục bộ (`B0` đến `B7`) và **đợt chạy đối chứng Kaggle Cloud CPU Pha 1 và Pha 2** đã hoàn tất tại mốc artifact commit `155f971` (`DONE`, chi tiết Kaggle tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md)).
+**Trạng thái xác minh:** Trên `HEAD` (`5cf6aca`), bộ Maven test (**123/123**) và `scripts/test_reset_database.py` (**7/7**) đều đạt khi chạy lại kiểm toán; bộ API black-box trên Docker Compose (**211/211**) được ghi nhận tại `c3f7ec2` trước `69a1a55`; bộ benchmark cục bộ (`B0` đến `B7`) và **đợt đối chứng Kaggle Cloud CPU** thuộc artifact commit `155f971` ([`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md)).
 
 ---
 
@@ -47,7 +47,7 @@ Như đã ghi nhận trong [`docs/architecture-single-restaurant.md`](../archite
 Trước khi thiết kế Pha 2, mã nguồn Pha 1 được đóng băng tại tag `p1-frozen-for-phase2` (`510f6415...`) để tiến hành kiểm toán thực nghiệm trên MySQL 8.4 thật ([`concurrency-baseline-report.md`](concurrency-baseline-report.md) và [`performance-baseline-report.md`](performance-baseline-report.md)).
 
 ### 2.1. Kết quả kiểm toán đồng thời (`Phase1ConcurrencyProbe.java`: `C01` đến `C10`)
-10 kịch bản kiểm thử tranh chấp dùng `CountDownLatch` đã tái hiện ổn định **6 nhóm vi phạm nghiêm trọng** trên Pha 1:
+10 kịch bản kiểm thử tranh chấp dùng `CountDownLatch` đã xác minh **7 kịch bản `VERIFIED_VIOLATION`** (gộp thành 6 nhóm vấn đề kỹ thuật) trên Pha 1:
 
 | Probe | Tên kịch bản | Phát hiện thực nghiệm trên Pha 1 (`MySQL 8.4`) | Nguyên nhân gốc rễ (RCA) |
 | :---: | :--- | :--- | :--- |
@@ -61,8 +61,8 @@ Trước khi thiết kế Pha 2, mã nguồn Pha 1 được đóng băng tại t
 
 ### 2.2. Kết quả đo hiệu năng cơ sở (`B0` đến `B7` Local & Kaggle Legacy)
 1. **Nút thắt BCrypt CPU (`B0`, `B3`):** Ở kịch bản `B3`, `POST /api/auth/token` bị giới hạn trần tại **63.50 RPS** (`P50 = 62.28ms`) do chi phí CPU của thuật toán **BCrypt cost=10**. Kịch bản lịch sử `B0` nhồi 25% traffic vào đăng nhập ở 500 VUs khiến 4 vCPU trên Kaggle bão hòa (99.48 RPS, P95 8.55s) và ở máy Local cũng đẩy `P95` lên `642.55ms` (vượt ngưỡng 500ms).
-2. **N+1 Query trên `GET /api/orders` (`B5`):** Mỗi request lấy 5 đơn hàng sinh ra **16 `Questions`** trên MySQL do `Order.items` mặc định `FetchType.LAZY`, khuếch đại thành 712,352 câu truy vấn trong 60 giây.
-3. **Deadlock & Tranh chấp Checkout (`B6`):** Trong 6,677 requests của `B6` Pha 1, phát sinh **1 InnoDB Deadlock (HTTP 500)** và **3,174 lỗi `400 EMPTY_CART`** do tranh chấp giỏ không đồng bộ.
+2. **N+1 Query trên `GET /api/orders` (`B5`):** Mỗi request lấy 5 đơn hàng sinh ra **16 `Questions`** (đo 1 request chưa warm và chưa trừ truy vấn CLI ở Pha 1 cục bộ; phép đo hiệu chuẩn cùng phương pháp trên Kaggle ghi nhận **7.0 `Net Com_select` / 12.0 `Net Questions`**) do `Order.items` mặc định `FetchType.LAZY`.
+3. **Deadlock & Tranh chấp Checkout (`B6`):** Trong 6,677 requests của `B6` Local Pha 1 (`6816a78`), phát sinh **1 HTTP `500`** và **3,174 phản hồi gộp chung (`409` + `400`)** trong biến `checkout_errors` do tranh chấp giỏ và tồn kho không đồng bộ.
 
 ---
 
@@ -91,7 +91,7 @@ flowchart TB
     CorrFilter["CorrelationIdFilter (MDC correlationId + X-Correlation-Id)"]
     CorrFilter --> Security["Spring Security Filter Chain (JWT RS256 + RBAC + LoginIpFilter)"]
 
-    subgraph App["Spring Boot 3.5.16 — Package-by-Layer Architecture"]
+    subgraph App["Spring Boot 3.5.16 - Package-by-Layer Architecture"]
         direction TB
         subgraph Web["Tầng API / Web: controller & dto"]
             Controllers["AuthController | FoodController (ETag/If-Match) | CartController | OrderController"]
@@ -264,7 +264,7 @@ flowchart LR
     F --> OI["orders / order_items (new INSERT)\nFK S-Lock trên users đã được U bao hàm"]
 ```
 
-Nhờ mọi đường dẫn giao dịch đều đi xuôi chiều trên đồ thị không chu trình này (không bao giờ giữ khóa `foods` hoặc `orders` rồi mới quay lại xin khóa `users`, và luôn truy cập nhiều `foods` theo `foodId ASC`), hệ thống ngăn chặn các chu trình deadlock ứng dụng như `C01`, `C02`, `C07`.
+Nhờ các luồng giao dịch chính đi xuôi chiều trên đồ thị này (không giữ khóa `foods` hoặc `orders` rồi quay lại xin khóa `users`, đồng thời luôn truy cập nhiều `foods` theo `foodId ASC`), hệ thống ngăn chặn các chu trình deadlock ứng dụng như `C01`, `C02`, `C07` (vẫn giữ ánh xạ SQL `1213`/`1205` sang `409 CONCURRENT_UPDATE` phòng trường hợp deadlock ở tầng InnoDB).
 
 ---
 
@@ -276,41 +276,41 @@ Nhờ mọi đường dẫn giao dịch đều đi xuôi chiều trên đồ th�
 | **Repositories** | `UserRepository.java`, `FoodRepository.java`, `FoodRepositoryCustom.java`, `FoodRepositoryImpl.java`, `OrderRepository.java`, `OrderRepositoryCustom.java`, `OrderRepositoryImpl.java`, `PersistenceContextSync.java` | `lockIdForUpdate`, `findByIdForUpdate`/`saveChanges` (`FoodRepository`), `decrementStockAtomic`, `incrementStockAtomic`, `findPageIds` + `findAllWithItemsByIds` (Two-Stage Fetch), `cancelOrderAtomic`, `confirmOrderAtomic`, `advanceStatusAtomic`, làm mới L1 cache chọn lọc |
 | **Services** | `CartService.java`, `OrderService.java`, `FoodService.java` | Gọi `lockUser` đầu transaction, trừ/hoàn kho theo `foodId ASC`, chẩn đoán `updated == 0` bằng `findByIdForUpdate`, cổng `updated == 1` khi chuyển trạng thái, kiểm tra `If-Match`/`expectedVersion` & `428`/`409`, khóa dòng + xả `saveChanges` khi sửa/xóa món |
 | **Controllers & Errors** | `FoodController.java`, `AuthJsonAdvice.java`, `BusinessException.java`, `GlobalErrors.java`, `MySqlAccountRepository.java` | Xuất header `ETag` (kể cả trên `DELETE`), cho phép `ADMIN` đọc món `INACTIVE`, giới hạn luồng đọc JSON xác thực ở 16 KB (`413`), phân loại mã lỗi SQL `22xxx` (`400`), `23xxx`/`3819` (`409 CONFLICT`), khóa lạc quan (`409 CONCURRENCY_CONFLICT`), `1213`/`1205` (`409 CONCURRENT_UPDATE`) và lỗi hệ thống (`500`) không lộ SQL thô hay PII |
-| **Platform, Migration & Spec** | `Phase1BaselineValidator.java`, `CorrelationIdFilter.java`, `LoginIpFilter.java`, `LoginRateLimiter.java`, `openapi.yaml`, `application.yml`, `pom.xml`, `scripts/prepare-kaggle-dataset.py` | Guard Flyway `BEFORE_BASELINE`, `ddl-auto: validate`, giới hạn tốc độ đăng ký theo IP (`30/900s`), gắn `X-Correlation-Id` + MDC, cập nhật `openapi.yaml`, đóng gói bộ Kaggle dataset độc lập (`SHA256SUMS.txt`) |
+| **Platform, Migration, Cleanup & Spec** | `Phase1BaselineValidator.java`, `AdapterConfiguration.java`, `CorrelationIdFilter.java`, `LoginIpFilter.java`, `LoginRateLimiter.java`, `SecurityConfiguration.java`, `openapi.yaml`, `application.yml`, `pom.xml`, `scripts/prepare-kaggle-dataset.py` | Guard Flyway `BEFORE_BASELINE`, `ddl-auto: validate`, giới hạn tốc độ đăng ký theo IP (`30/900s`), gắn `X-Correlation-Id` + MDC, cập nhật `openapi.yaml`, dọn bỏ `jjwt-*` không dùng trong `pom.xml` & refactor 6 lớp Java (`69a1a55`), đóng gói bộ Kaggle dataset (`SHA256SUMS.txt`) |
 | **Runtime & Deferred Policy** | `ADR-004` (`IMP-13`, `IMP-14`) | `IMP-13` (`Idempotency-Key`) giữ trạng thái `DEFERRED`. `IMP-14` giữ mặc định Spring Boot trong `application.yml` (HikariCP `10`, Tomcat `200`) và dùng biến môi trường HikariCP `50` cho các đợt chạy benchmark đối chứng. |
 
 ---
 
 ## Chương 7 (Mục G): Kiểm chứng chất lượng và đối chiếu hiệu năng Pha 1 và Pha 2
 
-### 7.1. Kết quả kiểm thử tự động (sau toàn bộ chỉnh sửa Pha 2)
-1. **Maven Test Suite (`.\mvnw.cmd -B test`):** **123 tests run, 0 failures, 0 errors, 0 skipped** trên 14 lớp test:
-   - `ArchitectureTest`: **5/5** (ranh giới phân tầng ArchUnit)
-   - `DatabaseDesignTests`: **10/10** | `DatabaseMigrationAndQueryTests`: **7/7** (bao gồm `Phase1BaselineValidator` từ chối DB lạ/bẩn và kiểm chứng rollback `U2` rồi migrate lại `V2`)
-   - `ConcurrencyCorrectnessTests`: **13/13** (`C01` đến `C13` xác minh tích cực trên MySQL 8.4, bao gồm `C05` fresh `ETag` chaining + Two-Admin race, `C11` Admin deactivate vs checkout, `C12` Admin đọc và mở bán lại món `INACTIVE`, `C13` chặn ghi đè metadata cũ và đua `DELETE` với `PUT`)
+### 7.1. Kết quả kiểm thử tự động theo từng mốc
+1. **Maven Test Suite (`mvn test`, chạy lại trên `HEAD` `5cf6aca`):** **123 tests run, 0 failures, 0 errors, 0 skipped** trên 14 lớp test:
+   - `ArchitectureTest`: **5/5** (ranh giới của gói `..service..` theo ArchUnit)
+   - `DatabaseDesignTests`: **10/10** | `DatabaseMigrationAndQueryTests`: **7/7** (gồm `Phase1BaselineValidator` với 3/4 tình huống test, kiểm chứng rollback Mục B của `U2` qua JDBC và `EXPLAIN` dữ liệu nhỏ)
+   - `ConcurrencyCorrectnessTests`: **13/13** (`C01` đến `C13` xác minh trên MySQL 8.4 kèm assertion, gồm `C06`, `C05`, `C11`, `C12`, `C13`)
    - `FoodServiceTest`: **13/13** | `OrderServiceTest`: **11/11** | `OrderWebTest`: **11/11** | `FoodCartSecurityTest`: **11/11**
    - `OrderIntegrationTest`: **14/14** | `AuthIntegrationTest`: **10/10** | `AuthWebAndServiceTest`: **10/10**
    - `AdaptersTest`: **2/2** | `RateLimiterTest`: **4/4** | `LoginIpFilterTest`: **2/2**
-   *(Tệp `Phase1ConcurrencyProbe.java` giữ nguyên các assertion làm bằng chứng thực nghiệm Pha 1; chỉ bỏ dấu `}` dư ở dòng 305 để biên dịch sạch).*
-2. **Docker Compose Black-box API (`scripts/test-endpoints.py`):** **211 passed, 0 failed**, `cleanupVerified=True`, `fatal=None` (bao gồm kiểm chứng live Flyway `V1 -> V2` + `ddl-auto: validate` trên MySQL 8.4 + `schema.sql` + `seed.sql`, `ADMIN` đọc và mở bán lại món `INACTIVE`, `DELETE` trả `ETag`, `PUT` metadata bắt buộc precondition `428`, `409`, bảo toàn kho khi checkout/cancel).
-3. **Database Reset Harness (`scripts/test_reset_database.py`):** **7/7 OK**.
-4. **Đo N+1 SQL thực tế (`byteme-bench-mysql`, `GET /api/orders?page=0&size=20` x 50 warm requests, mốc `155f971`):** **Net `Com_select`/req = 3.00** ($O(1)$), **Net `Questions`/req = 8.00** (giảm từ 16 `Questions` ở Pha 1).
-5. **B6 Conservation Run riêng sau `reset-db.sql` (20 VUs / 40s / 6,325 HTTP requests, mốc `155f971`):** **166 `201 Created`**, **2,992 `409`**, **3 `400 EMPTY_CART`**, **0 `5xx` Errors** (`checks = 100%`). Kiểm toán MySQL: `total_orders = 174` (`8 seed + 166 mới`), `neg_stock_count = 0`, bảo toàn 100% trên cả 5 món `14..18` (`14: 45+35=80`, `15: 0+30=30`, `16: 7+38=45`, `17: 35+35=70`, `18: 17+33=50`).
+   *(Tệp `Phase1ConcurrencyProbe.java` giữ nguyên các kịch bản thực nghiệm Pha 1; chỉ bỏ dấu `}` dư ở dòng 305 để biên dịch sạch).*
+2. **Docker Compose Black-box API (`scripts/test-endpoints.py`, ghi nhận ở mốc `c3f7ec2`):** **211 passed, 0 failed**, `cleanupVerified=True`, `fatal=None` (chưa chạy lại sau commit `69a1a55`, chưa kiểm `ETag` của `POST /api/foods`, `413` và `429 REGISTER_RATE_LIMITED`).
+3. **Database Reset Harness (`scripts/test_reset_database.py`, trên `HEAD` `5cf6aca`):** **7/7 OK** (unit test mock `subprocess.run`).
+4. **Đo N+1 SQL thực tế (`155f971` trên `byteme-bench-mysql`, `GET /api/orders?page=0&size=20` x 50 warm requests):** **Net `Com_select`/req = 3.00** ($O(1)$), **Net `Questions`/req = 8.00** (số `16` ở Pha 1 cục bộ là raw 1 req chưa warm/chưa trừ lệnh CLI; chuẩn đối chứng cùng phương pháp trên Kaggle giảm `12.0 -> 8.0` `Net Questions` và `7.0 -> 3.0` `Net Com_select`).
+5. **B6 Conservation Run riêng sau `reset-db.sql` (20 VUs / 40s / 6,325 HTTP requests, mốc `155f971`):** **166 `201 Created`**, **2,992 `409`**, **3 `400 EMPTY_CART`**, **0 `5xx` Errors** (`checks = 100.00%`). Kiểm toán MySQL: `total_orders = 174` (`8 seed + 166 mới`), `neg_stock_count = 0`, bảo toàn `275/275` đơn vị trên 5 món `14..18` (`14: 45+35=80`, `15: 0+30=30`, `16: 7+38=45`, `17: 35+35=70`, `18: 17+33=50`).
 
 ### 7.2. Đối chiếu benchmark cục bộ (`B0` đến `B7`: Pha 1 và Pha 2, thuộc artifact `155f971`)
 
 | Kịch bản | Pha 1 RPS | Pha 2 RPS | Pha 1 P95 (ms) | Pha 2 P95 (ms) | Pha 1 Fail % | Pha 2 Fail % | Đánh giá |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **B0** Historical Loop | 689.81 | 665.98 | 642.55 | 710.93 | 0.00% | 0.00% | Giới hạn bởi 25% BCrypt ở 500 VUs |
-| **B1** Menu Read | 2,168.96 | 1,984.77 | 32.99 | 52.71 | 0.00% | 0.00% | Đạt mọi ngưỡng |
-| **B2** Search Read | 1,629.59 | 1,607.73 | 14.76 | 17.10 | 0.00% | 0.00% | Đạt mọi ngưỡng |
+| **B1** Menu Read | 2,168.96 | 1,984.77 | 32.99 | 52.71 | 0.00% | 0.00% | Đạt ngưỡng `p95 < 100ms` |
+| **B2** Search Read | 1,629.59 | 1,607.73 | 14.76 | 17.10 | 0.00% | 0.00% | Đạt ngưỡng k6 |
 | **B3** Auth Token | 63.50 | 62.51 | 70.42 | 72.06 | 0.00% | 0.00% | Trần CPU BCrypt cost=10 (giữ nguyên bảo mật) |
-| **B4** Cart Ops | 766.86 | 558.30 | 18.29 | 133.51 | 2.75% | 2.78% | **Đánh đổi `OD-03`**: 100 VUs tuần tự trên 3 user; 2.78% = chọn ngẫu nhiên trúng món 12 `INACTIVE` |
+| **B4** Cart Ops | 766.86 | 558.30 | 18.29 | 133.51 | 2.75% | 2.78% | Đánh đổi `OD-03`: 100 VUs tuần tự trên 3 user; 2.78% trong script local cũ = trúng món 12 `INACTIVE` |
 | **B5** Order List | 740.19 | 744.58 | 17.40 | 16.75 | 0.00% | 0.00% | Loại bỏ N+1 xuống 3 `Com_select` |
-| **B6** Checkout Race | 165.76 | 157.20 | 12.86 | 17.15 | 47.55% | 47.78% | Pha 1: 1 Deadlock 500; Pha 2: **0 `5xx`**, 2,986 `409`, 32 `400` |
-| **B7** Mixed Workload | 1,346.54 | 1,256.27 | 66.34 | 80.95 | 0.00% | 0.00% | Đạt mọi ngưỡng với 0% lỗi |
+| **B6** Checkout Race | 165.76 | 157.20 | 12.86 | 17.15 | 47.55% | 47.78% | Pha 1: 1 HTTP `500` + 3,174 lỗi (`409`+`400`); Pha 2: **0 `5xx`**, 2,986 `409`, 32 `400` |
+| **B7** Mixed Workload | 1,346.54 | 1,256.27 | 66.34 | 80.95 | 0.00% | 0.00% | Đạt ngưỡng với 0% lỗi |
 
-*(Ghi chú: bộ số liệu `B0` đến `B7` cục bộ và Kaggle dưới đây đều thuộc artifact Pha 2 tại commit `155f971`, không chạy lại trên các bản JAR sau commit `c3f7ec2`).*
+*(Ghi chú: bộ số liệu `B0` đến `B7` cục bộ và Kaggle dưới đây đều thuộc artifact Pha 2 tại commit `155f971`, không chạy lại sau `c3f7ec2`, `69a1a55`, `5cf6aca`.)*
 
 ### 7.3. Đối chứng thực nghiệm trên Kaggle Cloud CPU (`DONE`, thuộc artifact `155f971`)
 
@@ -322,10 +322,10 @@ Hai bản build đối chứng **`application-phase1.jar`** (`SHA-256: 14ee56ead
 | **B1** Menu Read | 1,488.72 | 1,407.51 | 102.24 | 113.55 | 159.91 | 192.71 | 0.00% | 0.00% | 300 VUs vượt nhẹ ngưỡng `100ms` (exit `99`), 0 lỗi |
 | **B2** Search Read | 1,448.72 | 1,420.40 | 45.71 | 49.91 | 70.51 | 73.33 | 0.00% | 0.00% | Đạt ngưỡng k6, `p95 < 150ms` |
 | **B3** Auth Token | 29.33 | 29.28 | 421.03 | 421.71 | 460.96 | 474.88 | 0.00% | 0.00% | Trần BCrypt cost=10 trên 4 vCPU |
-| **B4** Cart Ops (17 món `ACTIVE`) | 625.71 | 274.23 | 55.02 | 397.10 | 74.03 | 470.90 | 0.01% | **0.00%** | P1 gặp **3 lỗi `Duplicate entry`** `uq_cart_items_cart_food`; P2 **0 lỗi** (đánh đổi xếp hàng 100 VUs trên 3 khóa `users`, vượt ngưỡng `300ms`, exit `99`) |
+| **B4** Cart Ops (17 món `ACTIVE`) | 625.71 | 274.23 | 55.02 | 397.10 | 74.03 | 470.90 | 0.01% | **0.00%** | P1 gặp **3 lỗi `Duplicate entry`** `uq_cart_items_cart_food`; P2 **0 lỗi** (xếp hàng 100 VUs trên 3 khóa `users`, vượt `300ms`, exit `99`) |
 | **B5** Order List | 626.73 | **657.11** | 67.65 | **54.58** | 94.66 | **83.23** | 0.00% | 0.00% | Net `Com_select`/req giảm **`7.0 -> 3.0`**; `Questions`/req **`12.0 -> 8.0`**; audit phân trang `5/5` |
-| **B6** Checkout Race | 154.69 | 118.24 | 28.14 | 70.94 | 34.95 | 89.97 | 47.89% | 47.18% | P1 phát sinh **7 lỗi HTTP `5xx`** (xung đột khóa lạc quan Hibernate trên `CartItem` chưa được ánh xạ) và **bán lố `+8` suất** (`283` so với `275`); P2 **0 `5xx`**, **0 `EMPTY_CART`**, bảo toàn kho 100% (`275`) |
-| **B7** Mixed Workload | 514.91 | 504.10 | 347.55 | 424.33 | 1,708.81 | 1,632.43 | 0.00% | 0.00% | Đạt ngưỡng k6 (`checks 100%`), `45,510` reqs |
+| **B6** Checkout Race | 154.69 | 118.24 | 28.14 | 70.94 | 34.95 | 89.97 | 47.89% | 47.18% | P1: `7` HTTP `500` ở `/orders` (+`2` `500` & `1` `409` ở `/cart/items`) từ `CartItem`, `5` deadlock `1213` trong `409`, bán lố `+8` (`283/275`); P2 **0 `5xx`**, **0 `EMPTY_CART`**, bảo toàn `275/275` |
+| **B7** Mixed Workload | 514.91 | 504.10 | 347.55 | 424.33 | 1,708.81 | 1,632.43 | 0.00% | 0.00% | Đạt ngưỡng k6 (`checks 100.00%`), `45,510` reqs |
 
 Chi tiết bảng đối soát từng món ăn `14..18`, thông số `Innodb_row_lock` delta và các biểu đồ xem tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md).
 
@@ -339,4 +339,4 @@ Giai đoạn 2 đã hoàn thành mục tiêu cốt lõi: bảo vệ tính toàn 
 ### 8.2. Giới hạn còn lại & Hướng phát triển tiếp theo
 1. **Triển khai `Idempotency-Key` cho `POST /api/orders` (`IMP-13`):** Cần thiết kế bảng `idempotency_records` (khóa duy nhất `(user_id, idempotency_key)` + payload hash + response snapshot + TTL) để hỗ trợ replay chính xác `201 Created` khi client gặp timeout mạng, thay thế giới hạn `400 EMPTY_CART` hiện tại.
 2. **Tối ưu đọc & Tìm kiếm khi dữ liệu tăng trưởng:** Nếu lưu lượng đọc thực đơn (`GET /api/foods`) hoặc tìm kiếm (`GET /api/foods/search` đang dùng `LOWER(...) LIKE '%keyword%'`) tăng cao ở quy mô lớn, có thể cân nhắc bổ sung tầng cache ứng dụng (Caffeine/Redis với invalidation khi cập nhật món), MySQL Full-Text/ngram hoặc cơ chế read-replica để giảm tải cho node MySQL ghi.
-3. **Tách biệt tải CPU Xác thực & Hoàn thiện Bảo mật Triển khai:** Khi lưu lượng đăng nhập vượt ngưỡng ~63 RPS (Local) / ~29 RPS (4 vCPU Kaggle) của BCrypt cost=10 trên 1 node, có thể tách dịch vụ xác thực hoặc mở rộng ngang stateless phía sau load balancer. Đồng thời, theo khuyến nghị từ [`docs/security-report.md`](../security-report.md), cần rà soát chính sách Content Security Policy (CSP) hoặc tắt Swagger UI ở môi trường production và xác minh các cảnh báo phiên bản thư viện giao diện Swagger.
+3. **Tách biệt tải CPU Xác thực, đo chỉ mục lớn & Hoàn thiện Bảo mật:** Khi lưu lượng đăng nhập vượt ngưỡng ~63 RPS (Local) / ~29 RPS (4 vCPU Kaggle) của BCrypt cost=10 trên 1 node, có thể tách dịch vụ xác thực hoặc mở rộng ngang stateless phía sau load balancer. Ngoài ra, bộ đo `EXPLAIN ANALYZE` ở quy mô `D1`..`D3` (`IMP-10`), lần chạy lại `test-endpoints.py` sau commit `69a1a55`, và đợt quét OWASP ZAP mới sau [`docs/security-report.md`](../security-report.md) (từ mốc `e163fbbf` trước Pha 2, cảnh báo thiếu CSP Swagger UI) vẫn là các hạng mục cần hoàn thiện tiếp.

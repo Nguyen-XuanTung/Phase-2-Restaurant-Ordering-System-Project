@@ -1,3 +1,11 @@
+> [!NOTE]
+> **Ghi chú đính chính kiểm toán (tài liệu lịch sử Pha 1, không viết lại dữ liệu đo):**
+> - Tên lớp xử lý đăng nhập trong mã nguồn là `LoginService` (không phải `UserService.login()`).
+> - Tỷ lệ `2.75%` thất bại ở `B4` cục bộ Pha 1 xuất phát từ kịch bản `b4_cart.js` cũ chọn ngẫu nhiên trúng món ID `12` đang `INACTIVE` (`409 FOOD_UNAVAILABLE`), không phải lỗi concurrency.
+> - Trong `B6` cục bộ Pha 1 (`6816a78`), `3,174` là tổng gộp của cả `409` và `400` trong `checkout_errors` (chưa tách `400 EMPTY_CART`), và `GlobalErrors` tại mốc `6816a78` đã ánh xạ MySQL `1213` sang `409` nên `1` lỗi HTTP `500` ghi nhận được chưa đủ căn cứ kết luận là deadlock `1213`.
+> - Trong `all_results.json` và bảng tổng hợp cục bộ, cột `P99` đã ghi nhầm giá trị `max_ms`; phép đo N+1 Pha 1 (`16 Questions`) là 1 request chưa warm và chưa trừ lệnh CLI `SHOW GLOBAL STATUS`.
+> - Thông số môi trường Kaggle thực tế sau này là `Ubuntu 24.04.5 LTS`, ~`31.35 GiB` RAM (`32,869,296 kB`), `MySQL 8.0.46`.
+
 # ByteMe Phase 2: Báo cáo đo lường hiệu năng cơ sở (Baseline Performance Benchmark & Root-Cause Profiling)
 
 ## I. TỔNG QUAN VÀ MỤC ĐÍCH NGHIÊN CỨU

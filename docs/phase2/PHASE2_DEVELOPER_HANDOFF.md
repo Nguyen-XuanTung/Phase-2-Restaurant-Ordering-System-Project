@@ -1,5 +1,8 @@
 # ByteMe Phase 2: Quick Developer Handoff Guide
 
+> [!NOTE]
+> **Tài liệu lịch sử trước Cổng G0:** Hướng dẫn bàn giao này được viết trước khi chốt `ADR-001`..`ADR-004` và triển khai mã nguồn thực tế. Một số tên phương thức/kịch bản dự kiến trong tài liệu đã được thay thế hoặc trì hoãn (`UserRepository.lockIdForUpdate` thay cho `findByIdForUpdate`, `Idempotency-Key` giữ `DEFERRED`); tham chiếu hiện trạng `HEAD` tại [`PHASE2_IMPLEMENTATION_REPORT.md`](PHASE2_IMPLEMENTATION_REPORT.md).
+
 > **Dành cho Kỹ sư Phát triển Phần mềm (Developer Quick-Start Handoff Guide)**
 > **Dự án:** ByteMe: Restaurant Ordering System Backend
 > **Nhánh Làm Việc:** `TungBeng` | **Baseline Commit SHA:** `510f6415b6af535ceec77213f0b0c7d5082123f7` (`p1-frozen-for-phase2`)
