@@ -159,19 +159,46 @@ def run_single_benchmark(b_info):
             failed = metrics.get("http_req_failed", {})
             if "values" in failed:
                 failed = failed["values"]
+            checks = metrics.get("checks", {})
+            if "values" in checks:
+                checks = checks["values"]
+
+            p99_val = duration.get("p(99)")
+            if p99_val is None:
+                raise ValueError(f"{b_id}: missing p(99) in http_req_duration; refusing max fallback")
+
+            threshold_failures = []
+            for metric_name, metric_obj in metrics.items():
+                thresholds = metric_obj.get("thresholds") if isinstance(metric_obj, dict) else None
+                if isinstance(thresholds, dict):
+                    for expr, val in thresholds.items():
+                        breached = (not val.get("ok", True)) if isinstance(val, dict) else bool(val)
+                        if breached:
+                            threshold_failures.append(f"{metric_name}: {expr}")
+            if not any(isinstance(m, dict) and isinstance(m.get("thresholds"), dict) and m.get("thresholds") for m in metrics.values()):
+                threshold_status = "NO_PERF_THRESHOLD"
+            elif threshold_failures:
+                threshold_status = "FAIL"
+            else:
+                threshold_status = "PASS"
 
             summary = {
                 "id": b_id,
                 "name": b_info["name"],
+                "k6_exit_code": proc.returncode,
+                "threshold_status": threshold_status,
+                "threshold_failures": threshold_failures,
                 "total_reqs": http_reqs.get("count", 0),
                 "rps": http_reqs.get("rate", 0.0),
                 "avg_ms": duration.get("avg", 0.0),
                 "p50_ms": duration.get("med", 0.0),
                 "p90_ms": duration.get("p(90)", 0.0),
                 "p95_ms": duration.get("p(95)", 0.0),
-                "p99_ms": duration.get("p(99)", duration.get("max", 0.0)),
+                "p99_ms": p99_val,
                 "max_ms": duration.get("max", 0.0),
                 "fail_rate": failed.get("value", failed.get("rate", 0.0)) * 100,
+                "checks_passed": checks.get("passes", 0),
+                "checks_failed": checks.get("fails", 0),
             }
             print(f"    RPS:      {summary['rps']:.2f}")
             print(f"    P50:      {summary['p50_ms']:.2f} ms")
