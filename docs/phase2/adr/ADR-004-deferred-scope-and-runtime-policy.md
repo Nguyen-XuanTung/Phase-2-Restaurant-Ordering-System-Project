@@ -24,8 +24,9 @@
 
 2. **Áp lực tinh chỉnh Tomcat / HikariCP / JVM (`IMP-14`, `F-14`):**
    - Trong `src/main/resources/application.yml`, `spring.jpa.open-in-view: false` **đã được cấu hình sẵn từ Pha 1** (`#L19`), nên không tính đây là đóng góp mới của Pha 2.
-   - `application.yml` hiện không ghi đè `server.tomcat.threads.max` hay `spring.datasource.hikari.maximum-pool-size` (theo `docs/phase2/benchmark-methodology.md` và `docs/phase2/baseline-manifest.md`, cấu hình benchmark trên Kaggle dùng `50 connections / 200 max threads` và `-Xms2g -Xmx6g`).
-   - Kết quả profiling tại `docs/phase2/performance-baseline-report.md` (`B0`, `B3`) đã chứng minh điểm nghẽn chính làm bão hòa Kaggle 4 vCPU trong kịch bản `B0` là **CPU tính toán BCrypt cost=10** (~62.28 ms/lần tại `LoginService.login()`, chặn đứng `B3` ở 63.50 RPS), chứ chưa có bằng chứng cho thấy connection pool của HikariCP là nguyên nhân gốc rễ.
+   - `application.yml` hiện không ghi đè `server.tomcat.threads.max` hay `spring.datasource.hikari.maximum-pool-size` (theo `docs/phase2/00-handoff.md#L387`, cấu hình benchmark lịch sử trên Kaggle dùng `50 connections / 200 max threads` và `-Xms2g -Xmx6g`).
+   - [Baseline Pha 1 trên máy local](../performance-baseline-report.md) ghi nhận B3 đạt 63.50 RPS, P50 62.28 ms. Đây là độ trễ của cả request đăng nhập trên máy local.
+   - **Ghi chú đối chiếu ngày 09/12/2026.** Trên [Kaggle CPU](../../../kaggle/results/phase2-final-kaggle/README.md), B3 đạt 21.80 RPS ở Pha 1 và 21.72 RPS ở Pha 2 với BCrypt cost 10. B0 vượt ngưỡng P95 ở cả hai pha. Dữ liệu hiện có chưa tách được chi phí BCrypt, thời gian chờ kết nối và thời gian chờ luồng. Giữ quyết định IMP-14 và áp dụng các tiêu chí đo ở phần sau trước khi tinh chỉnh.
    - Nếu áp đặt ngay các con số "tỷ lệ vàng" theo suy đoán (ví dụ Tomcat `40`, Hikari `12`, heap `6GB`) trước khi sửa xong lỗi concurrency P0 và tối ưu read path P1, nhóm phát triển không thể cô lập tác động (`ablation`) và có nguy cơ tự gây nghẽn mới.
 
 ---
@@ -97,7 +98,7 @@
 ## 8. Related Requirements (Yêu cầu & Bất biến liên quan)
 
 - **Yêu cầu & Backlog:** `OD-06`, `IMP-08` (tài liệu OpenAPI trung thực), `IMP-13` (COULD - Deferred), `IMP-14` (COULD - Conditional), `IMP-15` (Benchmark & Ablation Study trên Kaggle CPU).
-- **Bất biến & Nguyên tắc:** Nguyên tắc ưu tiên độ đúng đắn dữ liệu hơn thông lượng thô và giữ nguyên chi phí BCrypt cost `10` (`docs/phase2/benchmark-methodology.md`), `INV-07` (Single Checkout per Cart Snapshot).
+- **Bất biến & Nguyên tắc:** Quy tắc 9 (`00-handoff.md`: độ đúng đắn > throughput, không hạ BCrypt cost), `INV-07` (Single Checkout per Cart Snapshot).
 
 ---
 
@@ -109,11 +110,3 @@
 2. **Cho `IMP-14`:**
    - Sau `IMP-12`, thu thập Actuator metrics (`hikaricp.*`, `tomcat.*`), JFR và MySQL metrics trên baseline mới.
    - Nếu không có bằng chứng nghẽn pool/thread, ghi nhận kết luận giữ nguyên cấu hình mặc định kèm số liệu đo làm bằng chứng tại báo cáo cuối kỳ; nếu có bằng chứng nghẽn, thực hiện sweep từng biến và lưu đủ manifest/CSV trước khi giữ cấu hình mới.
-
----
-
-## 10. Ghi chú đối chiếu mã nguồn `HEAD`
-
-- `IMP-13` (`Idempotency-Key`) tiếp tục giữ trạng thái `DEFERRED`; hành vi `400 EMPTY_CART` khi retry sau timeout đã được ghi nhận trong `openapi.yaml` và kiểm chứng ở ca `C09` (`ConcurrencyCorrectnessTests`).
-- Trong `application.yml`, cấu hình giữ HikariCP `maximum-pool-size = 10` và Tomcat `threads.max = 200`; tuy nhiên cả hai đợt benchmark đối chứng Local và Kaggle (`155f971`) đều truyền biến môi trường `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`.
-- Không có vòng thử nghiệm sweep tham số hay dữ liệu Actuator/JFR được lưu trong repo, nên `IMP-14` mới dừng ở mức phân tích nhật ký và lỗi kết nối dưới cấu hình benchmark.
