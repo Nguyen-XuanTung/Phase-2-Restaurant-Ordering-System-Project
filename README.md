@@ -1,4 +1,4 @@
-# ByteMe: Restaurant Ordering System
+# ByteMe – Restaurant Ordering System
 
 ByteMe là backend REST API đặt món cho một nhà hàng, hỗ trợ quản lý thực đơn, giỏ hàng và vòng đời đơn hàng cho ba vai trò tách biệt. Dự án giữ nguyên kiến trúc phân tầng và 18 endpoint từ Phase 1. Trọng tâm Phase 2 là xử lý tranh chấp đồng thời, chuẩn hóa migration cơ sở dữ liệu, tối ưu truy vấn đọc danh sách đơn và gia cố bảo mật xác thực.
 
@@ -17,7 +17,7 @@ Hệ thống hỗ trợ hai hình thức đặt món: `DINE_IN` ăn tại bàn k
 
 ## 2. Core Features
 
-Đối chiếu giữa [Project KTPM.md](docs/Project%20KTPM.md), bốn controller và [openapi.yaml](src/main/resources/static/openapi.yaml) xác nhận hệ thống giữ 18 use case trên 18 endpoint (Pha 2 bổ sung header `ETag`/`If-Match`, `X-Correlation-Id` và mã lỗi `413`/`428`/`429 REGISTER_RATE_LIMITED`):
+Đối chiếu giữa [Project KTPM.md](docs/Project%20KTPM.md), bốn controller và [openapi.yaml](src/main/resources/static/openapi.yaml) xác nhận hệ thống triển khai đúng 18 use case tương ứng 18 endpoint:
 
 | Nhóm chức năng | Actor | Trách nhiệm chính | Số endpoint |
 | :--- | :--- | :--- | :---: |
@@ -52,7 +52,7 @@ flowchart LR
     Repo --> DB[("MySQL 8.4")]
 ```
 
-- Bảo mật và truy vết: `CorrelationIdFilter` gắn `X-Correlation-Id`; `SecurityConfiguration` tách hai chuỗi lọc cho `LoginIpFilter` (chỉ kiểm tra `/api/auth/token` và `/api/auth/register`) cùng xác thực JWT `RS256` có sẵn từ Pha 1 và phân quyền cho các API còn lại.
+- Bảo mật và truy vết: `CorrelationIdFilter` gắn `X-Correlation-Id`; `SecurityConfiguration` tách hai chuỗi lọc cho `LoginIpFilter` tại `/api/auth/*` và xác thực JWT `RS256` kèm phân quyền cho các API còn lại.
 - `controller`: tiếp nhận HTTP/JSON, kiểm tra `@Valid`, xử lý `ETag` cùng `If-Match` và ánh xạ lỗi thống nhất qua `AuthErrors`, `GlobalErrors`.
 - `service`: chứa quy tắc nghiệp vụ, ranh giới `@Transactional` và chuyển sang DTO bất biến trước khi đóng giao dịch vì `open-in-view` đã tắt.
 - `repository`: đóng gói truy vấn JPQL, cập nhật SQL nguyên tử, khóa dòng bi quan và đồng bộ L1 cache qua `PersistenceContextSync`.
@@ -91,9 +91,8 @@ stateDiagram-v2
 
 ## 6. Testing & Benchmark
 
-Chiến lược kiểm thử kết hợp kiểm thử đơn vị, `@WebMvcTest`, ArchUnit (bảo vệ tầng `..service..`), kiểm thử tích hợp và đồng thời trên MySQL 8.4 qua Testcontainers cùng kiểm thử đầu cuối Docker Compose. Theo [PHASE2_TEST_REPORT.md](docs/phase2/PHASE2_TEST_REPORT.md), trên mã nguồn `HEAD` (code Java tại `69a1a55`), toàn bộ `123/123` Maven tests trên 14 lớp kiểm thử (gồm 13 ca `C01` đến `C13` trong [ConcurrencyCorrectnessTests.java](src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java), 5 quy tắc ArchUnit), `7/7` unit test reset DB và `211/211` kiểm tra API đầu cuối qua `scripts/test-endpoints.py` đều đạt.
+Chiến lược kiểm thử kết hợp kiểm thử đơn vị, lát cắt `@WebMvcTest`, ArchUnit, kiểm thử tích hợp và đồng thời trên MySQL 8.4 qua Testcontainers cùng kiểm thử đầu cuối trên Docker Compose. Theo [PHASE2_TEST_REPORT.md](docs/phase2/PHASE2_TEST_REPORT.md), bản mã nguồn sau đợt hoàn thiện ghi nhận 123/123 Maven tests đạt trên 14 lớp kiểm thử, gồm 13 ca đồng thời `C01` đến `C13` trong [ConcurrencyCorrectnessTests.java](src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java), 5 quy tắc ArchUnit và 211/211 kiểm tra đầu cuối qua `scripts/test-endpoints.py`.
 
-<<<<<<< HEAD
 Ngày 09/12/2026, hai pha chạy tuần tự trên cùng máy Kaggle (4 vCPU Intel Xeon 2.20 GHz, 31.35 GiB RAM, MySQL 8.0.46, OpenJDK 21.0.13.1, k6 v0.56.0). Cả hai dùng HikariCP tối đa 50 kết nối khi đo tải. [Manifest](kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) ghi SHA-256 của từng JAR.
 
 | Kịch bản | Phase 1 | Phase 2 | Nhận xét |
@@ -108,26 +107,8 @@ Phase 2 đạt ngưỡng k6 ở B2, B3, B5 và B7. B0, B1 và B4 vượt ngưỡ
 ![Đối soát B5 và B6 trên Kaggle](kaggle/results/phase2-final-kaggle/kaggle_b5_b6_correctness.png)
 
 Trong biểu đồ gốc, hai nhãn `400 EMPTY_CART` và `5xx Deadlock` biểu thị số phản hồi HTTP 400 và 5xx. Cần log chi tiết để xác định nguyên nhân.
-=======
-Số liệu benchmark dưới đây lấy từ phiên đo đối chứng [Kaggle Cloud CPU Version 3](https://www.kaggle.com/code/tungbeng/byteme-phase-2-benchmark) trên cấu hình cố định `Intel(R) Xeon(R) CPU @ 2.20GHz` (`4 vCPU`), `31.35 GiB` RAM, Ubuntu `24.04.5`, OpenJDK `21.0.13.1`, MySQL `8.0.46`, `k6 v0.56.0` (3 cặp lần chạy độc lập, `-Xms2g -Xmx6g`, `Hikari=50`, `auth.login.*-limit=1000000`). Phiên bản đo gồm Phase 1 (`510f6415`, `application-phase1.jar` SHA-256 `187f7af4...`) và Phase 2 (`69a1a55d`, `application-phase2.jar` SHA-256 `e375c0d9...`). Kết quả dùng trung vị 3 lần chạy và tách riêng `Threshold` k6 với `Correctness` DB:
 
-| Kịch bản | Phase 1 tại `510f6415` | Phase 2 tại `69a1a55d` | Đánh giá và đánh đổi |
-| :--- | :--- | :--- | :--- |
-| `B6` Checkout đồng thời, 20 VUs, 40s, tổng 275 suất | `166` đơn `201` (`4.087` đơn/s), bán lố `13` `[11..19]` suất, `13` deadlock `1213`, `24` lỗi HTTP `5xx`, P95 `36.79 ms` (`0/3` correctness) | `150` đơn `201` (`3.702` đơn/s), bảo toàn `275/275` đơn vị (`0` bán lố), `0` deadlock quan sát thấy, `0` lỗi `5xx`, P95 `89.41 ms` (`3/3` correctness) | Bảo toàn tồn kho ở cả 3 lần chạy và loại bỏ lỗi `StaleObjectStateException` / deadlock; đổi lại tốc độ đơn thành công giảm `9.42%`, P95 tăng `143.05%` và InnoDB lock time tăng từ `7,988 ms` lên `93,078 ms`. |
-| `B5` Danh sách đơn `GET /api/orders`, 100 VUs, 60s | `7.00` `Com_select/req`, `487.08` RPS, P95 `116.25 ms`, P99 `153.22 ms` (`3/3` threshold) | `3.00` `Com_select/req`, `486.55` RPS, P95 `116.11 ms`, P99 `146.37 ms` (`3/3` threshold) | Giảm `57.14%` số câu `SELECT/req` (`Questions` giảm `12.00 -> 8.00`), đạt phân trang `3/3` và giữ nguyên thông lượng trên tập dữ liệu seed. |
-| `B4` Giỏ hàng hotspot, 100 VUs trên 3 tài khoản, 60s | `487.56` RPS, P95 `99.10 ms`, mất `2,937` `[2,472..3,065]` cập nhật giỏ (`3/3` threshold, `0/3` correctness) | `222.84` RPS, P95 `504.29 ms`, `0` mất cập nhật giỏ (`0/3` threshold `P95 < 300 ms`, `3/3` correctness) | Loại bỏ hoàn toàn lost update giỏ hàng nhưng trả giá giảm `54.29%` RPS và tăng `408.87%` P95 do khóa neo `users` tuần tự hóa 100 VUs vào 3 tài khoản. |
-| `B7` Tải hỗn hợp, 200 VUs, 90s | `335.31` RPS, P95 `599.70 ms`, P99 `3453.50 ms` (`0/3` threshold `P99 < 2500`, `3/3` correctness) | `317.56` RPS, P95 `833.89 ms`, P99 `3300.93 ms` (`0/3` threshold `P99 < 2500`, `3/3` correctness) | Giảm `5.29%` RPS và tăng InnoDB lock time từ `4,700 ms` lên `312,003 ms`; cả hai pha đều vượt ngưỡng P99 do 5% lượt có BCrypt trên Xeon 4 vCPU. |
-
-Ở `B0` (`500 VUs`, P95 ~10.5 giây) và `B1` (`300 VUs`, P95 `179.22 -> 217.99 ms`), cả hai pha đều vượt ngưỡng độ trễ k6 (`exit=99`), còn `B2` và `B3` đạt ngưỡng ở cả hai pha. Trạng thái Kaggle `COMPLETE` chỉ cho biết phiên chạy hoàn tất, không đồng nghĩa mọi ngưỡng hiệu năng đều đạt.
-
-![So sánh thông lượng RPS Phase 1 và Phase 2 trên Kaggle CPU](kaggle/results/phase2-final-kaggle/chart_rps_comparison.png)
->>>>>>> origin/TungBeng
-
-![B5 số câu lệnh SQL và hiệu năng trên Kaggle CPU](kaggle/results/phase2-final-kaggle/chart_b5_sql_and_perf.png)
-
-![B6 bảo toàn tồn kho và phân loại kết quả trên Kaggle CPU](kaggle/results/phase2-final-kaggle/chart_b6_inventory_conservation.png)
-
-Xem đầy đủ bảng tổng hợp 8 kịch bản `B0` đến `B7` cùng 6 biểu đồ gốc từ notebook tại [báo cáo Kaggle](kaggle/results/phase2-final-kaggle/README.md) và [PHASE1_VS_PHASE2_COMPARISON.md](docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md).
+Xem đầy đủ 8 kịch bản `B0` đến `B7` cùng biểu đồ còn lại tại [báo cáo Kaggle](kaggle/results/phase2-final-kaggle/README.md) và [PHASE1_VS_PHASE2_COMPARISON.md](docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md).
 
 ## 7. Getting Started
 
@@ -183,11 +164,7 @@ python -X utf8 scripts/test-endpoints.py
 
 - Đã triển khai: 18 endpoint cho một nhà hàng, kiểm soát đồng thời trên MySQL 8.4, hợp đồng `ETag` cùng `If-Match` cho thực đơn, Flyway `V1` đến `V2` kèm rollback `U2`, truy vấn hai giai đoạn và ánh xạ lỗi kèm `X-Correlation-Id`.
 - Chưa triển khai: `Idempotency-Key` cho `POST /api/orders` đang hoãn theo [ADR-004](docs/phase2/adr/ADR-004-deferred-scope-and-runtime-policy.md), đa chi nhánh, cổng thanh toán trực tuyến, phí giao hàng, thuế, mã giảm giá, refresh token hoặc thu hồi JWT.
-<<<<<<< HEAD
 - Hạn chế kỹ thuật hiện tại: khóa neo `users` gây giảm thông lượng dưới tải hotspot `B4`; `LoginRateLimiter` lưu trên RAM một tiến trình và bỏ qua `X-Forwarded-For`; trang HTML của Swagger UI chưa có `Content-Security-Policy` theo [security-report.md](docs/security-report.md) quét ở commit `e163fbbf`.
-=======
-- Hạn chế kỹ thuật hiện tại: khóa neo `users` làm tăng độ trễ dưới tải hotspot `B4`; `LoginRateLimiter` lưu trên RAM một tiến trình và bỏ qua `X-Forwarded-For`; chưa đo `EXPLAIN ANALYZE` quy mô lớn `D1`..`D3` (trên 18 món cả MySQL 8.4 và Kaggle MySQL 8.0.46 đều chọn `fk_foods_category` thay vì `idx_foods_status_cat_id`); chưa chạy parameter sweep Actuator/JFR cho pool HikariCP/Tomcat; và các cảnh báo OWASP ZAP (gồm thiếu `Content-Security-Policy` Swagger UI) theo [security-report.md](docs/security-report.md) từ mốc `e163fbbf` trước Pha 2 chưa được quét lại.
->>>>>>> origin/TungBeng
 - Hướng phát triển tương lai: bổ sung bảng `idempotency_records` cho checkout, tối ưu cộng dồn giỏ hàng bằng `INSERT ... ON DUPLICATE KEY UPDATE`, chuyển rate limiter sang kho dùng chung khi chạy nhiều bản sao và tắt hoặc bảo vệ Swagger UI trên môi trường công khai.
 
 Tài liệu chuyên sâu trong repository:
