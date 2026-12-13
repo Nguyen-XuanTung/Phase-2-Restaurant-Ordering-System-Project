@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **Phân tách rạch ròi trạng thái thực thi theo môi trường:**
 > - **Môi trường Cục bộ (Local Windows + MySQL 8.4 Docker `byteme-bench-mysql` + k6 v0.56.0):** **ĐÃ HOÀN TẤT (`DONE`)** cho cả Pha 1 và Pha 2.
-> - **Môi trường Đám mây (Kaggle CPU 4 vCPU `AMD EPYC 7B12` / ~31.3 GiB RAM, Ubuntu 24.04.5, MySQL 8.0.46):** **ĐÃ HOÀN TẤT (`DONE`)** cho cả Pha 1 và Pha 2 qua lần chạy đối chứng tuần tự trên Kaggle Kernel `tungbeng/byteme-phase-2-benchmark` (Version 1, `KernelWorkerStatus.COMPLETE`). Kết quả gốc và biểu đồ nằm tại [`kaggle/results/phase2-final-kaggle/`](../../kaggle/results/phase2-final-kaggle/README.md) (tách biệt với bản baseline lịch sử Pha 1 tại [`kaggle/results/phase1-baseline/`](../../kaggle/results/phase1-baseline/README.md)).
+> - **Kaggle CPU** dùng số liệu từ [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md). Cả hai pha chạy trên cùng máy Intel Xeon. [Baseline lịch sử Pha 1](../../kaggle/results/phase1-baseline/README.md) được lưu riêng. Các mục 1–4 dưới đây mô tả phép đo local.
 
 ---
 
@@ -96,42 +96,37 @@ Trong `application.yml`, ứng dụng giữ nguyên cấu hình mặc định c�
 
 ---
 
-## 5. Kết quả thực nghiệm trên Kaggle Cloud CPU (`DONE`)
+## 5. Đối chứng Kaggle CPU ngày 09/12/2026
 
-Bên cạnh môi trường cục bộ, cả hai bản build **`application-phase1.jar`** (`SHA-256: 14ee56eadd1b0dcfb799ae2468d97618fb5184800c61f60097096093ba7141d3`, từ tag `p1-frozen-for-phase2`) và **`application-phase2.jar`** (`SHA-256: 2ac410953e9cde7c0236d9a14b28edb6cdd29abed64929582e19c05ba40993c0`, đóng gói tại commit `155f97146565fff4924b51867ef90eae44804065`) đã được chạy đối chứng tuần tự trên cùng một máy ảo **Kaggle Cloud CPU** (`tungbeng/byteme-phase-2-benchmark`, Version 1, dataset riêng tư `tungbeng/byteme-phase2-benchmark-dataset`). Các đợt hoàn thiện mã nguồn sau đó tại commit `c3f7ec2e57f54ca4a20cd257880e8c38845d635d` (JAR kiểm thử cục bộ `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`) và đợt làm sạch hiện tại không chạy lại trên Kaggle:
+Máy đo có 4 vCPU Intel Xeon 2.20 GHz, 31.35 GiB RAM, Ubuntu 24.04.5, MySQL 8.0.46 và OpenJDK 21.0.13.1. Hai pha cùng dùng k6 v0.56.0, JVM `-Xms2g -Xmx6g`, tối đa 50 kết nối HikariCP và 200 luồng Tomcat. [Manifest](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) ghi mã băm hai JAR.
 
-- **Phần cứng và Phần mềm (`kaggle_environment_manifest.json`):** `4 vCPU AMD EPYC 7B12`, `32,869,296 kB` RAM (xấp xỉ `31.35 GiB`), `Ubuntu 24.04.5 LTS` (`Linux-6.18.55+-x86_64`), `OpenJDK 21.0.13.1` (`-Xms2g -Xmx6g`), `MySQL 8.0.46`, `k6 v0.56.0` (bật đủ `--summary-trend-stats` có `p(99)`), biến môi trường HikariCP max `50`, Tomcat max `200`, BCrypt cost `10`.
-- **Khác biệt có kiểm soát của `b4_cart.js` trên Kaggle:** Để đo thuần hiệu năng tranh chấp khóa giỏ hàng mà không nhiễu bởi món `12` (`INACTIVE`), `b4_cart.js` trong gói dataset Kaggle đã cố định danh sách `17` món `ACTIVE` cho cả Pha 1 và Pha 2 (`0%` lỗi giả từ món `INACTIVE`). Vì vậy tỷ lệ lỗi `B4` trên Kaggle phản ánh thuần lỗi cạnh tranh thật (so với tỷ lệ `2.78%` có chủ đích của bản local cũ).
+### 5.1. Thông lượng và độ trễ
 
-### 5.1. Bảng đối chiếu Kaggle Cloud (`B0` đến `B7`)
+Mỗi ô ghi **Pha 1 → Pha 2** theo [JSON gốc](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json). Mã thoát 99 cho biết có ngưỡng k6 bị vượt. B3 chỉ đặt ngưỡng tỷ lệ lỗi. B6 không có ngưỡng.
 
-| Kịch bản | Pha 1 RPS | Pha 2 RPS | Pha 1 P50 (ms) | Pha 2 P50 (ms) | Pha 1 P95 (ms) | Pha 2 P95 (ms) | Pha 1 P99 (ms) | Pha 2 P99 (ms) | Pha 1 Fail % | Pha 2 Fail % | Nhận xét thực nghiệm Kaggle |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **B0** Historical Loop | 138.52 | **138.30** | 578.31 | 653.85 | 6,235.48 | **6,186.77** | 7,672.54 | 7,592.77 | 0.00% | **0.00%** | 500 VUs, 25% BCrypt trên 4 vCPU; cả 2 vượt `p95<500ms` (exit `99`) |
-| **B1** Menu Read | 1,488.72 | **1,407.51** | 18.28 | 21.44 | 102.24 | **113.55** | 159.91 | 192.71 | 0.00% | **0.00%** | 300 VUs; cả 2 vượt nhẹ qua ngưỡng `100ms` (exit `99`), 0 lỗi |
-| **B2** Search Read | 1,448.72 | **1,420.40** | 6.84 | 7.01 | 45.71 | **49.91** | 70.51 | 73.33 | 0.00% | **0.00%** | Đạt toàn bộ ngưỡng (`p95 < 150ms`, exit `0`) |
-| **B3** Auth Token | 29.33 | **29.28** | 147.22 | 146.74 | 421.03 | **421.71** | 460.96 | 474.88 | 0.00% | **0.00%** | Trần CPU cứng của BCrypt cost=10 trên 4 vCPU (exit `0`) |
-| **B4** Cart Ops | 625.71 | **274.23** | 20.17 | 54.09 | 55.02 | **397.10** | 74.03 | 470.90 | 0.01% | **0.00%** | P1 gặp **3 lỗi `Duplicate entry`** `uq_cart_items_cart_food`; P2 **0 lỗi (`checks 100%`)**, đánh đổi P95 > 300ms (exit `99`) vì 100 VUs xếp hàng trên 3 khóa `users` |
-| **B5** Order List | 626.73 | **657.11** | 11.19 | **9.92** | 67.65 | **54.58** | 94.66 | **83.23** | 0.00% | **0.00%** | **Cải thiện đồng loạt**: +4.8% RPS, -19.3% P95, -12.1% P99; giảm SQL N+1 `7 -> 3` |
-| **B6** Checkout Race | 154.69 | **118.24** | 10.75 | 25.48 | 28.14 | **70.94** | 34.95 | 89.97 | 47.89% | **47.18%** | P1 phát sinh **7 lỗi HTTP `5xx`** (khóa lạc quan Hibernate trên `CartItem` chưa ánh xạ) và **bán lố +8 suất**; P2 **0 `5xx`**, **0 `EMPTY_CART`**, bảo toàn kho 100% |
-| **B7** Mixed Workload | 514.91 | **504.10** | 55.30 | 57.73 | 347.55 | **424.33** | 1,708.81 | **1,632.43** | 0.00% | **0.00%** | Đạt toàn bộ ngưỡng k6 (`checks 100%`, exit `0`, 45,510 reqs) |
+| Kịch bản | RPS | P50 (ms) | P95 (ms) | P99 (ms) | HTTP lỗi (%) | Mã thoát k6 |
+|---|---:|---:|---:|---:|---:|---:|
+| B0 · Tải lịch sử | 99.50 → 98.08 | 1058.56 → 1036.36 | 8677.39 → 9075.08 | 10551.75 → 10619.13 | 0.00 → 0.00 | 99 → 99 |
+| B1 · Thực đơn | 1110.98 → 897.96 | 39.01 → 56.99 | 168.27 → 229.24 | 295.30 → 391.74 | 0.00 → 0.00 | 99 → 99 |
+| B2 · Tìm kiếm | 1175.53 → 1062.41 | 14.44 → 18.58 | 86.64 → 114.20 | 118.40 → 152.43 | 0.00 → 0.00 | 0 → 0 |
+| B3 · Đăng nhập | 21.80 → 21.72 | 221.38 → 218.44 | 597.80 → 610.18 | 640.76 → 672.23 | 0.00 → 0.00 | 0 → 0 |
+| B4 · Giỏ hàng | 479.64 → 188.47 | 38.77 → 108.30 | 102.84 → 623.75 | 137.76 → 738.10 | 0.0035 → 0.0000 | 0 → 99 |
+| B5 · Danh sách đơn | 487.34 → 515.56 | 24.04 → 20.99 | 118.22 → 101.16 | 150.18 → 131.41 | 0.00 → 0.00 | 0 → 0 |
+| B6 · Đặt đơn | 142.90 → 99.66 | 16.05 → 39.59 | 37.54 → 99.16 | 49.41 → 125.57 | 46.85 → 46.09 | 0 → 0 |
+| B7 · Tải hỗn hợp | 382.03 → 369.60 | 83.51 → 84.06 | 486.48 → 715.81 | 2607.03 → 2312.39 | 0.00 → 0.00 | 99 → 0 |
 
-![Biểu đồ RPS Kaggle CPU](../../kaggle/results/phase2-final-kaggle/rps_comparison.png)
+![So sánh RPS và P95](../../kaggle/results/phase2-final-kaggle/kaggle_rps_p95_comparison.png)
 
-![Biểu đồ P95 và P99 Kaggle CPU](../../kaggle/results/phase2-final-kaggle/p95_p99_latency_comparison.png)
+B0 và B1 vượt ngưỡng P95 ở cả hai pha. B2 vẫn đạt ngưỡng dù P95 tăng. B7 có P95 cao hơn nhưng P99 giảm xuống dưới 2,500 ms nên Pha 2 đạt ngưỡng.
 
-### 5.2. Bằng chứng thực nghiệm `N+1` (`B5`) và bất biến tồn kho (`B6`) trên Kaggle
+### 5.2. Đánh đổi giữa tốc độ và tính đúng đắn
 
-![B5 SQL Count và B6 Status Breakdown trên Kaggle CPU](../../kaggle/results/phase2-final-kaggle/b6_status_and_b5_sql.png)
+- **B4** dùng 17 món đang bán và tối đa 100 VU trên 3 tài khoản. Pha 1 có 1 lần thêm món không trả 200. Pha 2 không có request lỗi nhưng RPS giảm 60.7% và P95 vượt ngưỡng 300 ms. Khóa theo tài khoản khiến các giao dịch ghi cùng giỏ phải chờ nhau. Kịch bản chỉ kiểm tra HTTP status, chưa đối soát số lượng cuối giỏ.
+- **B5** giảm từ 7 xuống 3 SELECT/request và từ 12 xuống 8 `Questions`/request trong phép đo 20 request trả về 5 đơn mỗi lần. Cả hai pha đạt 5/5 kiểm tra phân trang. RPS tăng 5.8%, P95 giảm 14.4%.
+- **B6** giảm từ 186 xuống 156 đơn thành công trong kịch bản 40 giây. Số lần chờ khóa dòng tăng từ 519 lên 3,181, tổng thời gian chờ tăng từ 7,961 lên 103,378 ms. Pha 1 có 22 phản hồi 5xx khi đặt đơn và lệch 11 suất. Pha 2 có 0 phản hồi 5xx và đối soát đúng 275 suất. Số phản hồi 400 tăng từ 4 lên 15, còn 409 giảm từ 2,666 xuống 1,841. Script không tách mã lỗi nghiệp vụ.
 
-1. **`B5` N+1 SQL và Pagination Audit (20 warm reqs, 5 đơn hàng trên MySQL 8.0.46):**
-   - **Net `Com_select`/req:** giảm từ `7.0` (Pha 1) xuống **`3.0`** (Pha 2, cố định $O(1)$, giảm **57.1%**).
-   - **Net `Questions`/req:** giảm từ `12.0` xuống **`8.0`** (-33.3%).
-   - **Pagination Audit (`b5_pagination_audit`):** 5/5 tiêu chí đạt (`emp_total_elements_eq_5=true`, `emp_disjoint_pages` `[1008, 1001]` và `[1002, 1003]`, đúng `createdAt DESC`, đúng quyền sở hữu `userId=4`, đầy đủ `items`).
-2. **`B6` Checkout Conservation Audit (20 VUs, 40s, 3 user, 5 món `14..18` tổng tồn 275):**
-   - **Pha 1 (`inventory_conserved: false`):** `133` `201 Created` (`3.283/s`), `2,972` `409`, `2` `400 EMPTY_CART`, **`7` phản hồi HTTP `5xx`** (`checks = 99.77%`), `Innodb_row_lock` = `453 waits / 5,404 ms`. Khác với 1 lỗi MySQL Deadlock `1213` ở lần đo Local `B6`, đối chiếu `server_phase1.log` trên Kaggle xác nhận 7 phản hồi `5xx` này là `ObjectOptimisticLockingFailureException` (`StaleObjectStateException` trên `CartItem` khi các luồng xóa giỏ đồng thời, được `b6_checkout.js` đếm chung vào biến `checkout_deadlocks` cho mọi `status >= 500`). Tổng `tồn cuối + đã bán` của 5 món `14..18` đạt **`283`** so với tồn ban đầu `275` (**bán lố `+8` suất**: món 15 `0+32=32/30`, món 16 `22+24=46/45`, món 17 `41+33=74/70`, món 18 `30+21=51/50`).
-   - **Pha 2 (`inventory_conserved: true`):** **`133` `201 Created` (`3.278/s`, giữ nguyên sản lượng đơn hợp lệ)**, `2,251` `409`, **`0` `400 EMPTY_CART`**, **`0` `5xx`** (`checks = 100.00%`, `4,768/4,768`), `total_orders = 141` (`8+133`), `neg_stock_count = 0`, bảo toàn chính xác cả 5 món (`14: 55+25=80`, `15: 0+30=30`, `16: 13+32=45`, `17: 49+21=70`, `18: 23+27=50`). Chi phí tuần tự hóa phản ánh minh bạch qua `Innodb_row_lock` = `3,290 waits / 83,442 ms` và `server_phase2.log` sạch lỗi nghiệp vụ hoặc deadlock.
+![Số SELECT và phản hồi đặt đơn](../../kaggle/results/phase2-final-kaggle/kaggle_b5_b6_correctness.png)
 
-*(Lưu ý ngưỡng k6 trên Kaggle: `KernelWorkerStatus.COMPLETE` xác nhận quy trình benchmark thực thi hoàn chỉnh không lỗi hạ tầng, không đồng nghĩa mọi kịch bản đều vượt qua ngưỡng độ trễ; trên 4 vCPU dùng chung, `B0`, `B1` và `B4` trả `k6_exit_code = 99` vì `p(95)` vượt ngưỡng thiết lập trong script k6.)*
+Đọc hai nhãn `400 EMPTY_CART` và `5xx Deadlock` trong hình gốc theo nhóm HTTP 400 và 5xx. Biểu đồ không xác nhận nguyên nhân lỗi.
 
-Chi tiết đầy đủ và toàn bộ số liệu gốc xem tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md) và [`kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json).
+Xem [đối soát từng món, số lượt đặt đơn và giới hạn phép đo](../../kaggle/results/phase2-final-kaggle/README.md).

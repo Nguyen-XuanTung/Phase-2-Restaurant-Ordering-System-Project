@@ -93,18 +93,20 @@ stateDiagram-v2
 
 Chiến lược kiểm thử kết hợp kiểm thử đơn vị, lát cắt `@WebMvcTest`, ArchUnit, kiểm thử tích hợp và đồng thời trên MySQL 8.4 qua Testcontainers cùng kiểm thử đầu cuối trên Docker Compose. Theo [PHASE2_TEST_REPORT.md](docs/phase2/PHASE2_TEST_REPORT.md), bản mã nguồn sau đợt hoàn thiện ghi nhận 123/123 Maven tests đạt trên 14 lớp kiểm thử, gồm 13 ca đồng thời `C01` đến `C13` trong [ConcurrencyCorrectnessTests.java](src/test/java/org/example/concurrency/ConcurrencyCorrectnessTests.java), 5 quy tắc ArchUnit và 211/211 kiểm tra đầu cuối qua `scripts/test-endpoints.py`.
 
-Số liệu benchmark dưới đây lấy từ phiên đo đối chứng Kaggle Cloud CPU trên `4 vCPU AMD EPYC 7B12`, `31.35 GiB` RAM, Ubuntu `24.04.5`, OpenJDK `21.0.13.1`, MySQL `8.0.46`, `k6 v0.56.0` với `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50` cho cả hai pha trong khi mặc định `application.yml` là `10`. Kết quả đối chiếu Phase 1 commit `510f641` với Phase 2 commit `155f971`, chưa đo lại trên các commit mới hơn `c3f7ec2` và `69a1a55`.
+Ngày 09/12/2026, hai pha chạy tuần tự trên cùng máy Kaggle (4 vCPU Intel Xeon 2.20 GHz, 31.35 GiB RAM, MySQL 8.0.46, OpenJDK 21.0.13.1, k6 v0.56.0). Cả hai dùng HikariCP tối đa 50 kết nối khi đo tải. [Manifest](kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) ghi SHA-256 của từng JAR.
 
-| Kịch bản | Phase 1 tại `510f641` | Phase 2 tại `155f971` | Đánh giá và trade-off |
-| :--- | :--- | :--- | :--- |
-| `B6` Checkout đồng thời, 20 VUs, 40s, tổng 275 suất | 133 đơn `201`, tồn kho lệch `+8` đơn vị, 7 lỗi HTTP `5xx`, P95 28.14 ms | 133 đơn `201`, bảo toàn 275/275 đơn vị, 0 lỗi HTTP `5xx`, P95 70.94 ms | Bảo toàn tồn kho và loại bỏ 7 lỗi `5xx` xuất phát từ xung đột khóa lạc quan trên `CartItem` chưa ánh xạ, không phải deadlock MySQL; đổi lại P95 tăng 152.1% và InnoDB lock time tăng từ 5,404 ms lên 83,442 ms. |
-| `B5` Danh sách đơn `GET /api/orders`, 100 VUs, 60s | 7.0 SELECT/req, 626.73 RPS, P95 67.65 ms | 3.0 SELECT/req, 657.11 RPS, P95 54.58 ms | Giảm 57.1% số câu SELECT/req, tăng 4.8% RPS và giảm 19.3% P95 trong điều kiện đã đo; đạt ngưỡng k6. |
-| `B4` Giỏ hàng hotspot, 100 VUs trên 3 tài khoản, 60s | 625.71 RPS, P95 55.02 ms, 3 lỗi trùng khóa `cart_items`, exit `0` | 274.23 RPS, P95 397.10 ms, 0 lỗi trên 16,535 req, exit `99` | Hết lỗi cạnh tranh nhưng có regression rõ dưới tải hotspot: giảm 56.2% RPS, tăng 621.7% P95 và vượt ngưỡng k6 `P95 < 300 ms`. |
-| `B7` Tải hỗn hợp, 200 VUs, 90s, không gồm checkout | 514.91 RPS, P95 347.55 ms, 0.00% lỗi, exit `0` | 504.10 RPS, P95 424.33 ms, 0.00% lỗi, exit `0` | Giảm nhẹ 2.1% RPS và tăng 22.1% P95; đạt toàn bộ ngưỡng k6 khi tỷ lệ ghi giỏ là 5%. |
+| Kịch bản | Phase 1 | Phase 2 | Nhận xét |
+|---|---|---|---|
+| B4 · Giỏ hàng | 479.64 RPS, P95 102.84 ms, 1 request lỗi | 188.47 RPS, P95 623.75 ms, 0 lỗi | Tối đa 100 VU dùng chung 3 tài khoản. P95 vượt ngưỡng 300 ms. |
+| B5 · Danh sách đơn | 7 SELECT/request, 487.34 RPS, P95 118.22 ms | 3 SELECT/request, 515.56 RPS, P95 101.16 ms | RPS tăng 5.8%, P95 giảm 14.4%. |
+| B6 · Đặt đơn đồng thời | 186 đơn, 22 phản hồi 5xx, tồn cuối cộng đã bán là 286/275 | 156 đơn, 0 phản hồi 5xx, đối soát đúng 275/275 | Tổng thời gian chờ khóa dòng tăng từ 7,961 lên 103,378 ms. |
+| B7 · Tải hỗn hợp | 382.03 RPS, P95 486.48 ms | 369.60 RPS, P95 715.81 ms | P99 giảm từ 2,607.03 xuống 2,312.39 ms, đạt ngưỡng 2,500 ms. |
 
-Ở `B0` và `B1`, cả hai pha đều vượt ngưỡng độ trễ k6 với mã thoát `99` do bão hòa `BCrypt cost = 10` và dùng chung 4 vCPU, nên trạng thái notebook Kaggle `COMPLETE` không đồng nghĩa mọi ngưỡng hiệu năng đều đạt.
+Phase 2 đạt ngưỡng k6 ở B2, B3, B5 và B7. B0, B1 và B4 vượt ngưỡng độ trễ. B6 không đặt ngưỡng k6. Trong B6, Phase 2 trả 1,841 phản hồi 409 và 15 phản hồi 400 khi đặt đơn. Script chỉ đếm theo HTTP status.
 
-![Số câu lệnh SQL trên B5 và kết quả checkout trên B6 tại Kaggle](kaggle/results/phase2-final-kaggle/b6_status_and_b5_sql.png)
+![Đối soát B5 và B6 trên Kaggle](kaggle/results/phase2-final-kaggle/kaggle_b5_b6_correctness.png)
+
+Trong biểu đồ gốc, hai nhãn `400 EMPTY_CART` và `5xx Deadlock` biểu thị số phản hồi HTTP 400 và 5xx. Cần log chi tiết để xác định nguyên nhân.
 
 Xem đầy đủ 8 kịch bản `B0` đến `B7` cùng biểu đồ còn lại tại [báo cáo Kaggle](kaggle/results/phase2-final-kaggle/README.md) và [PHASE1_VS_PHASE2_COMPARISON.md](docs/phase2/PHASE1_VS_PHASE2_COMPARISON.md).
 
@@ -161,7 +163,7 @@ python -X utf8 scripts/test-endpoints.py
 ## 8. Limitations & Documentation
 
 - Đã triển khai: 18 endpoint cho một nhà hàng, kiểm soát đồng thời trên MySQL 8.4, hợp đồng `ETag` cùng `If-Match` cho thực đơn, Flyway `V1` đến `V2` kèm rollback `U2`, truy vấn hai giai đoạn và ánh xạ lỗi kèm `X-Correlation-Id`.
-- Chưa triển khai: `Idempotency-Key` cho `POST /api/orders` đang hoãn theo [ADR-004](docs/phase2/adr/ADR-004-deferred-scope-and-runtime-policy.md), đa chi nhánh, cổng thanh toán trực tuyến, phí giao hàng, thuế, mã giảm giá, refresh token hoặc thu hồi JWT, và đo lại Kaggle trên bản JAR sau commit `155f971`.
+- Chưa triển khai: `Idempotency-Key` cho `POST /api/orders` đang hoãn theo [ADR-004](docs/phase2/adr/ADR-004-deferred-scope-and-runtime-policy.md), đa chi nhánh, cổng thanh toán trực tuyến, phí giao hàng, thuế, mã giảm giá, refresh token hoặc thu hồi JWT.
 - Hạn chế kỹ thuật hiện tại: khóa neo `users` gây giảm thông lượng dưới tải hotspot `B4`; `LoginRateLimiter` lưu trên RAM một tiến trình và bỏ qua `X-Forwarded-For`; trang HTML của Swagger UI chưa có `Content-Security-Policy` theo [security-report.md](docs/security-report.md) quét ở commit `e163fbbf`.
 - Hướng phát triển tương lai: bổ sung bảng `idempotency_records` cho checkout, tối ưu cộng dồn giỏ hàng bằng `INSERT ... ON DUPLICATE KEY UPDATE`, chuyển rate limiter sang kho dùng chung khi chạy nhiều bản sao và tắt hoặc bảo vệ Swagger UI trên môi trường công khai.
 

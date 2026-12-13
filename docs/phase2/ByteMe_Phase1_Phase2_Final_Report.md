@@ -3,7 +3,7 @@
 - **Tên đề tài:** Thiết kế, Xây dựng và Tối ưu hóa Độ tin cậy Đồng thời cho Backend Hệ thống Đặt đồ ăn Một Nhà hàng (`ByteMe`)
 - **Nền tảng công nghệ:** Java 21 LTS, Spring Boot 3.5.16, MySQL 8.4 (InnoDB), Spring Data JPA / Hibernate 6, Flyway, Spring Security (JWT RS256)
 - **Nhánh phát triển:** `TungBeng` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
-**Trạng thái xác minh:** Toàn bộ kiểm thử tự động (123/123 Maven tests, 211/211 API black-box trên Docker Compose, 7/7 `test_reset_database.py`) đều đạt trên mã nguồn hoàn thiện; bộ benchmark cục bộ (`B0` đến `B7`) và **đợt chạy đối chứng Kaggle Cloud CPU Pha 1 và Pha 2** đã hoàn tất tại mốc artifact commit `155f971` (`DONE`, chi tiết Kaggle tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md)).
+Báo cáo kiểm thử ghi nhận 123/123 Maven tests, 211/211 kiểm tra API trên Docker Compose và 7/7 kiểm tra `test_reset_database.py`. Mục 7.2 giữ số liệu cục bộ ở mốc `155f971`. Mục 7.3 dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
 
 ---
 
@@ -60,7 +60,7 @@ Trước khi thiết kế Pha 2, mã nguồn Pha 1 được đóng băng tại t
 | **C10** | Cart Lost Update | 5 luồng `addToCart(+1)` từ `1`: tất cả commit thành công, kết quả cuối = `2` (mất 4 cập nhật) | Read-modify-write trên JVM không khóa hàng; thêm mới giỏ lần đầu dễ đụng `uq_carts_user` |
 
 ### 2.2. Kết quả đo hiệu năng cơ sở (`B0` đến `B7` Local & Kaggle Legacy)
-1. **Nút thắt BCrypt CPU (`B0`, `B3`):** Ở kịch bản `B3`, `POST /api/auth/token` bị giới hạn trần tại **63.50 RPS** (`P50 = 62.28ms`) do chi phí CPU của thuật toán **BCrypt cost=10**. Kịch bản lịch sử `B0` nhồi 25% traffic vào đăng nhập ở 500 VUs khiến 4 vCPU trên Kaggle bão hòa (99.48 RPS, P95 8.55s) và ở máy Local cũng đẩy `P95` lên `642.55ms` (vượt ngưỡng 500ms).
+1. **Xác thực ở Pha 1.** B3 trên máy local đạt 63.50 RPS (P50 62.28 ms) với BCrypt cost 10. B0 lịch sử trên Kaggle đạt 99.48 RPS, P95 8.55 giây với 25% request đăng nhập và tối đa 500 VU. B0 trên máy local có P95 642.55 ms, vượt ngưỡng 500 ms.
 2. **N+1 Query trên `GET /api/orders` (`B5`):** Mỗi request lấy 5 đơn hàng sinh ra **16 `Questions`** trên MySQL do `Order.items` mặc định `FetchType.LAZY`, khuếch đại thành 712,352 câu truy vấn trong 60 giây.
 3. **Deadlock & Tranh chấp Checkout (`B6`):** Trong 6,677 requests của `B6` Pha 1, phát sinh **1 InnoDB Deadlock (HTTP 500)** và **3,174 lỗi `400 EMPTY_CART`** do tranh chấp giỏ không đồng bộ.
 
@@ -310,33 +310,35 @@ Nhờ mọi đường dẫn giao dịch đều đi xuôi chiều trên đồ th�
 | **B6** Checkout Race | 165.76 | 157.20 | 12.86 | 17.15 | 47.55% | 47.78% | Pha 1: 1 Deadlock 500; Pha 2: **0 `5xx`**, 2,986 `409`, 32 `400` |
 | **B7** Mixed Workload | 1,346.54 | 1,256.27 | 66.34 | 80.95 | 0.00% | 0.00% | Đạt mọi ngưỡng với 0% lỗi |
 
-*(Ghi chú: bộ số liệu `B0` đến `B7` cục bộ và Kaggle dưới đây đều thuộc artifact Pha 2 tại commit `155f971`, không chạy lại trên các bản JAR sau commit `c3f7ec2`).*
+### 7.3. Đối chứng trên Kaggle CPU ngày 09/12/2026
 
-### 7.3. Đối chứng thực nghiệm trên Kaggle Cloud CPU (`DONE`, thuộc artifact `155f971`)
+Hai pha chạy tuần tự trên cùng máy Intel Xeon 2.20 GHz (4 vCPU, 31.35 GiB RAM) với MySQL 8.0.46, Java 21 và k6 v0.56.0. Bảng trích từ [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md). Mỗi ô ghi **Pha 1 → Pha 2**.
 
-Hai bản build đối chứng **`application-phase1.jar`** (`SHA-256: 14ee56eadd1b0dcfb799ae2468d97618fb5184800c61f60097096093ba7141d3`) và **`application-phase2.jar`** (`SHA-256: 2ac410953e9cde7c0236d9a14b28edb6cdd29abed64929582e19c05ba40993c0`, đóng gói tại commit `155f971`) đã được chạy tuần tự trên **Kaggle Cloud CPU (`4 vCPU AMD EPYC 7B12`, `32,869,296 kB` RAM, `Ubuntu 24.04.5 LTS`, `MySQL 8.0.46`, `OpenJDK 21.0.13.1`, `k6 v0.56.0`)** qua notebook [`byteme_kaggle_benchmark.ipynb`](../../kaggle/script/byteme_kaggle_benchmark.ipynb) (`tungbeng/byteme-phase-2-benchmark`, v1, `KernelWorkerStatus.COMPLETE`):
+| Kịch bản | RPS | P95 (ms) | P99 (ms) | Mã thoát k6 |
+|---|---:|---:|---:|---:|
+| B0 · Tải lịch sử | 99.50 → 98.08 | 8677.39 → 9075.08 | 10551.75 → 10619.13 | 99 → 99 |
+| B1 · Thực đơn | 1110.98 → 897.96 | 168.27 → 229.24 | 295.30 → 391.74 | 99 → 99 |
+| B2 · Tìm kiếm | 1175.53 → 1062.41 | 86.64 → 114.20 | 118.40 → 152.43 | 0 → 0 |
+| B3 · Đăng nhập | 21.80 → 21.72 | 597.80 → 610.18 | 640.76 → 672.23 | 0 → 0 |
+| B4 · Giỏ hàng | 479.64 → 188.47 | 102.84 → 623.75 | 137.76 → 738.10 | 0 → 99 |
+| B5 · Danh sách đơn | 487.34 → 515.56 | 118.22 → 101.16 | 150.18 → 131.41 | 0 → 0 |
+| B6 · Đặt đơn | 142.90 → 99.66 | 37.54 → 99.16 | 49.41 → 125.57 | 0 → 0 |
+| B7 · Tải hỗn hợp | 382.03 → 369.60 | 486.48 → 715.81 | 2607.03 → 2312.39 | 99 → 0 |
 
-| Kịch bản | P1 RPS | P2 RPS | P1 P95 (ms) | P2 P95 (ms) | P1 P99 (ms) | P2 P99 (ms) | P1 Fail % | P2 Fail % | Kết quả đối chứng |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **B0** Historical Loop | 138.52 | 138.30 | 6,235.48 | 6,186.77 | 7,672.54 | 7,592.77 | 0.00% | 0.00% | Bão hòa BCrypt 500 VUs trên 4 vCPU (vượt ngưỡng `500ms`, exit `99`) |
-| **B1** Menu Read | 1,488.72 | 1,407.51 | 102.24 | 113.55 | 159.91 | 192.71 | 0.00% | 0.00% | 300 VUs vượt nhẹ ngưỡng `100ms` (exit `99`), 0 lỗi |
-| **B2** Search Read | 1,448.72 | 1,420.40 | 45.71 | 49.91 | 70.51 | 73.33 | 0.00% | 0.00% | Đạt ngưỡng k6, `p95 < 150ms` |
-| **B3** Auth Token | 29.33 | 29.28 | 421.03 | 421.71 | 460.96 | 474.88 | 0.00% | 0.00% | Trần BCrypt cost=10 trên 4 vCPU |
-| **B4** Cart Ops (17 món `ACTIVE`) | 625.71 | 274.23 | 55.02 | 397.10 | 74.03 | 470.90 | 0.01% | **0.00%** | P1 gặp **3 lỗi `Duplicate entry`** `uq_cart_items_cart_food`; P2 **0 lỗi** (đánh đổi xếp hàng 100 VUs trên 3 khóa `users`, vượt ngưỡng `300ms`, exit `99`) |
-| **B5** Order List | 626.73 | **657.11** | 67.65 | **54.58** | 94.66 | **83.23** | 0.00% | 0.00% | Net `Com_select`/req giảm **`7.0 -> 3.0`**; `Questions`/req **`12.0 -> 8.0`**; audit phân trang `5/5` |
-| **B6** Checkout Race | 154.69 | 118.24 | 28.14 | 70.94 | 34.95 | 89.97 | 47.89% | 47.18% | P1 phát sinh **7 lỗi HTTP `5xx`** (xung đột khóa lạc quan Hibernate trên `CartItem` chưa được ánh xạ) và **bán lố `+8` suất** (`283` so với `275`); P2 **0 `5xx`**, **0 `EMPTY_CART`**, bảo toàn kho 100% (`275`) |
-| **B7** Mixed Workload | 514.91 | 504.10 | 347.55 | 424.33 | 1,708.81 | 1,632.43 | 0.00% | 0.00% | Đạt ngưỡng k6 (`checks 100%`), `45,510` reqs |
+Mã 99 cho biết có ngưỡng bị vượt. Pha 2 vượt ngưỡng độ trễ ở B0, B1 và B4. B3 chỉ đánh giá tỷ lệ lỗi. B6 không đặt ngưỡng k6.
 
-Chi tiết bảng đối soát từng món ăn `14..18`, thông số `Innodb_row_lock` delta và các biểu đồ xem tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md).
+**Hiệu năng đọc.** B5 giảm từ 7 xuống 3 SELECT/request khi trả về 5 đơn. P95 giảm 14.4% và RPS tăng 5.8%. B1 và B2 có P95 cao hơn ở Pha 2. B7 đạt ngưỡng P99 dưới 2,500 ms dù P95 tăng.
+
+**Chi phí đồng thời.** B4 ghi nhận 1 request lỗi ở Pha 1 và 0 ở Pha 2, nhưng thông lượng giảm 60.7% khi tối đa 100 VU dùng chung 3 tài khoản. Trong B6, số đơn thành công giảm từ 186 xuống 156, số phản hồi 5xx khi đặt đơn giảm từ 22 xuống 0. Tồn cuối cộng số suất đã bán giảm từ 286 xuống đúng 275 suất ban đầu. Tổng thời gian chờ khóa dòng tăng từ 7,961 lên 103,378 ms. Cần đo thêm với nhiều tài khoản độc lập để đánh giá mức ảnh hưởng trong điều kiện tải khác.
 
 ---
 
 ## Chương 8 (Mục H và I): Kết luận, giới hạn còn lại & lộ trình phát triển
 
 ### 8.1. Kết luận
-Giai đoạn 2 đã hoàn thành mục tiêu cốt lõi: bảo vệ tính toàn vẹn dữ liệu trong môi trường đa luồng (ngăn overselling, lost update giỏ hàng, hủy đơn/hoàn kho trùng lặp, ghi đè tồn kho Admin, và deadlock đảo thứ tự món), chuẩn hóa vòng đời nâng cấp CSDL với Flyway + `Phase1BaselineValidator` + `ddl-auto: validate`, loại bỏ N+1 query trên danh sách đơn hàng và bổ sung `X-Correlation-Id` để truy vết sự cố, trong khi vẫn giữ nguyên kiến trúc phân tầng `Package-by-Layer` và hợp đồng 18 endpoint của Pha 1.
+Pha 2 giữ kiến trúc phân tầng và 18 endpoint, bổ sung Flyway, kiểm soát đồng thời và truy vết bằng `X-Correlation-Id`. Trong lần đo này, hệ thống bảo toàn tồn kho và giảm số truy vấn đọc đơn. Chi phí là thời gian chờ khóa tăng và thông lượng giỏ hàng giảm. Ưu tiên tiếp theo là đo thời gian giữ khóa khi sửa giỏ và đặt đơn, đồng thời duy trì kiểm tra bảo toàn kho.
 
 ### 8.2. Giới hạn còn lại & Hướng phát triển tiếp theo
 1. **Triển khai `Idempotency-Key` cho `POST /api/orders` (`IMP-13`):** Cần thiết kế bảng `idempotency_records` (khóa duy nhất `(user_id, idempotency_key)` + payload hash + response snapshot + TTL) để hỗ trợ replay chính xác `201 Created` khi client gặp timeout mạng, thay thế giới hạn `400 EMPTY_CART` hiện tại.
 2. **Tối ưu đọc & Tìm kiếm khi dữ liệu tăng trưởng:** Nếu lưu lượng đọc thực đơn (`GET /api/foods`) hoặc tìm kiếm (`GET /api/foods/search` đang dùng `LOWER(...) LIKE '%keyword%'`) tăng cao ở quy mô lớn, có thể cân nhắc bổ sung tầng cache ứng dụng (Caffeine/Redis với invalidation khi cập nhật món), MySQL Full-Text/ngram hoặc cơ chế read-replica để giảm tải cho node MySQL ghi.
-3. **Tách biệt tải CPU Xác thực & Hoàn thiện Bảo mật Triển khai:** Khi lưu lượng đăng nhập vượt ngưỡng ~63 RPS (Local) / ~29 RPS (4 vCPU Kaggle) của BCrypt cost=10 trên 1 node, có thể tách dịch vụ xác thực hoặc mở rộng ngang stateless phía sau load balancer. Đồng thời, theo khuyến nghị từ [`docs/security-report.md`](../security-report.md), cần rà soát chính sách Content Security Policy (CSP) hoặc tắt Swagger UI ở môi trường production và xác minh các cảnh báo phiên bản thư viện giao diện Swagger.
+3. **Tài nguyên xác thực và bảo mật.** B3 Pha 2 đạt khoảng 63 RPS trên máy local và 21.72 RPS trên Kaggle. Cần đo CPU và hàng đợi trước khi quyết định tách dịch vụ xác thực. Theo [báo cáo bảo mật](../security-report.md), cần rà soát CSP, phạm vi truy cập Swagger UI và phiên bản thư viện được phục vụ.

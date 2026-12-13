@@ -2,7 +2,7 @@
 
 Bộ công cụ trong thư mục này hỗ trợ đóng gói độc lập cả bản Pha 1 và Pha 2 để chạy benchmark đối chứng tuần tự trên Kaggle CPU (`No GPU/TPU`, không dùng Docker), sau đó tổng hợp trực tiếp thành số liệu thực nghiệm và biểu đồ.
 
-**Trạng thái hiện tại:** Đã thực thi hoàn tất trên Kaggle Cloud (`tungbeng/byteme-phase-2-benchmark`, Version 1, `KernelWorkerStatus.COMPLETE`). Kết quả thô, biểu đồ và phân tích được lưu tại [kaggle/results/phase2-final-kaggle/README.md](../results/phase2-final-kaggle/README.md) (tách biệt với bản baseline lịch sử Pha 1 tại [kaggle/results/phase1-baseline/README.md](../results/phase1-baseline/README.md)).
+[Báo cáo đối chứng ngày 09/12/2026](../results/phase2-final-kaggle/README.md) tổng hợp số liệu hai pha trên cùng máy Kaggle CPU. [Manifest](../results/phase2-final-kaggle/kaggle_environment_manifest.json) ghi cấu hình và SHA-256 của các tệp đầu vào. [Baseline Pha 1 lịch sử](../results/phase1-baseline/README.md) được lưu riêng.
 
 ## Cấu trúc tệp
 
@@ -15,9 +15,9 @@ kaggle/
 │       ├── kaggle_environment_manifest.json
 │       ├── kaggle_benchmark_summary.json
 │       ├── kaggle_comparison.csv
-│       ├── rps_comparison.png
-│       ├── p95_p99_latency_comparison.png
-│       ├── b6_status_and_b5_sql.png
+│       ├── kaggle_rps_p95_comparison.png
+│       ├── kaggle_b5_b6_correctness.png
+│       ├── __results___files/           # Hình xuất kèm notebook
 │       └── phase{1,2}_B{0..7}_{summary.json,k6.txt}
 └── script/
     ├── benchmarks/
@@ -56,7 +56,7 @@ Script thực hiện các thao tác:
 
 ### Bước 2: Đẩy Dataset và Notebook (Private) lên Kaggle
 
-1. Cập nhật dataset `tungbeng/byteme-phase2-benchmark-dataset` (Private) từ thư mục `kaggle/dataset/`.
+1. Tạo hoặc cập nhật dataset riêng tư từ thư mục `kaggle/dataset/`.
 2. Cập nhật hoặc chạy notebook [byteme_kaggle_benchmark.ipynb](byteme_kaggle_benchmark.ipynb) trên **Kaggle Notebooks** với cấu hình:
    - **Accelerator:** `None` (CPU 4 vCPU / ~31.3 GiB RAM)
    - **Internet:** `On` (để cài `openjdk-21-jdk-headless`, `mysql-server` và tải `k6 v0.56.0`)

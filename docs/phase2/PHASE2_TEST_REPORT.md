@@ -3,7 +3,7 @@
 - **Dự án:** ByteMe Restaurant Ordering Backend
 - **Nhánh:** `TungBeng`
 - **Phạm vi:** Kiểm thử đơn vị, kiểm thử kiến trúc (ArchUnit), kiểm thử tích hợp MySQL 8.4 (Testcontainers), kiểm thử đồng thời (`C01` đến `C13`), kiểm thử rollback `U2`, kiểm thử bảo mật đăng ký và xử lý ngoại lệ.
-**Lưu ý môi trường:** Toàn bộ bộ kiểm thử Maven (123/123) và kịch bản Docker Compose E2E (211/211 trên cổng cô lập `18081` / `13306`, `cleanup=True`, `fatal=None`) được xác minh sau đợt sửa có mục tiêu trên Windows và Docker MySQL 8.4. Các kết quả `test_reset_database.py` (7/7) và hai bộ benchmark đối chứng Local / Kaggle Cloud (`B0` đến `B7`, `N+1`, `B6` conservation) thuộc artifact tại commit `155f971` trước đợt sửa cuối và không chạy lại Kaggle sau đợt sửa này.
+**Lưu ý môi trường:** Toàn bộ bộ kiểm thử Maven (123/123) và kịch bản Docker Compose E2E (211/211 trên cổng cô lập `18081` / `13306`, `cleanup=True`, `fatal=None`) được xác minh sau đợt sửa có mục tiêu trên Windows và Docker MySQL 8.4. Kết quả `test_reset_database.py` (7/7) và benchmark local thuộc mốc `155f971`. Mục 5.4 dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
 
 ---
 
@@ -17,8 +17,8 @@
 | **Đồng thời tích cực (`C01` đến `C13`)** | `ConcurrencyCorrectnessTests` | **13/13 PASS** | Chứng minh trên MySQL 8.4 thật; gồm `ADMIN` đọc/mở bán lại món `INACTIVE` (`C12`) và chặn stale metadata/`DELETE` vs `PUT` (`C13`) |
 | **Black-box API trên Docker Compose** | `python -X utf8 scripts/test-endpoints.py` | **211/211 PASS** (`0` fail, `cleanup=True`, `fatal=None`) | Xác minh `ADMIN` đọc và mở bán lại món `INACTIVE`, `DELETE` trả `ETag`, `428` cho cả metadata, `409`, checkout, hủy đơn |
 | **Database Reset Harness** | `python -X utf8 scripts/test_reset_database.py` | **7/7 OK** (mốc `155f971`) | Kiểm tra reset logic `scripts/reset-db.sql` về trạng thái D0 |
-| **Đo SQL N+1 trực tiếp (`GET /api/orders`)** | Artifact `155f971`: `byteme-bench-mysql` / Kaggle MySQL 8.0.46 | **Net `Com_select`/req = 3.00** (`Net Questions`/req = 8.00) | Giảm từ 16 `Questions` (Local) và 7.0 `Com_select` / 12.0 `Questions` (Kaggle P1) |
-| **B6 Conservation Run (Local & Kaggle)** | Artifact `155f971`: k6 `b6_checkout.js` | Local: **166 `201`, 0 `5xx`**; Kaggle P2: **133 `201`, 0 `5xx`, 0 `400`** | Bảo toàn tồn kho 100% món `14..18` (trái ngược Kaggle P1 bán lố +8 suất và dính 7 lỗi `5xx` từ xung đột khóa lạc quan chưa ánh xạ) |
+| **Đo SQL N+1 trực tiếp (`GET /api/orders`)** | Local (`155f971`) và Kaggle ngày 09/12/2026 | Pha 2 có 3 SELECT và 8 `Questions`/request | Local Pha 1 có 16 `Questions`. Kaggle Pha 1 có 7 SELECT và 12 `Questions`/request. |
+| **Đối soát kho B6** | Local (`155f971`) và Kaggle ngày 09/12/2026 | Pha 2 local có 166 phản hồi 201, 0 lỗi 5xx. Pha 2 Kaggle có 156 phản hồi 201, 15 phản hồi 400, 0 lỗi 5xx. | Pha 2 bảo toàn tồn kho cả 5 món ở cả hai môi trường. |
 
 ---
 
@@ -112,10 +112,20 @@ Thử nghiệm gọi `GET /api/orders?page=0&size=20` lặp 50 request warm (m�
     - Món `17`: `35 + 35 = 70`
     - Món `18`: `17 + 33 = 50`
 
-### 5.4. Xác minh tự động trong đợt chạy Kaggle Cloud CPU (`DONE`)
-Trên Kaggle Kernel `tungbeng/byteme-phase-2-benchmark` (Version 1, kết quả tại [`kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json)), Pha 2 được xác minh đối chứng trực diện với Pha 1:
-- **Checksum & Flyway:** Tất cả `15` tệp artifact trong gói khớp `SHA256SUMS.txt` (trên tổng `16` tệp của dataset gồm cả `SHA256SUMS.txt`); `flyway_history` ghi nhận `1 (BASELINE)` và `2 (SQL)` đều `success = 1`.
-- **N+1 & Phân trang (`B5`):** `Net Com_select`/req giảm từ `7.0` (Pha 1) xuống `3.0` (Pha 2), `Net Questions`/req từ `12.0` xuống `8.0`; `b5_pagination_audit` đạt `5/5` kiểm tra (`emp_total_elements_eq_5`, `emp_disjoint_pages`, `emp_created_at_desc`, `cust_ownership_only_4`, `items_populated`).
-- **Tranh chấp giỏ hàng (`B4`, 17 món `ACTIVE`):** Pha 1 phát sinh `3` lỗi `Duplicate entry` trên `cart_items.uq_cart_items_cart_food` (`checks = 99.99%`); Pha 2 đạt **`100.00%` `checks` (`16,532/16,532`), `0` lỗi DB/HTTP** (P95 `397.10 ms` do xếp hàng khóa dòng `users` giữa 100 VUs / 3 tài khoản).
-- **Bảo toàn tồn kho (`B6`):** Pha 1 phát sinh `7` lỗi `5xx` (xuất phát từ xung đột khóa lạc quan Hibernate chưa được ánh xạ trước Pha 2), `2` phản hồi `400 EMPTY_CART`, và bán lố `+8` suất (`inventory_conserved = false`, tổng cuối + bán = `283` so với `275`). Pha 2 đạt `133` phản hồi `201 Created`, `2,251` phản hồi `409 Conflict`, `0` phản hồi `400 EMPTY_CART`, `0` lỗi `5xx`, `total_orders = 141`, `neg_stock_count = 0`, `inventory_conserved = true` (khớp `275` trên cả 5 món `14..18`: `14: 55+25`, `15: 0+30`, `16: 13+32`, `17: 49+21`, `18: 23+27`). Log `server_phase2.log` hoàn toàn sạch lỗi nghiệp vụ hoặc deadlock.
-  *(Số liệu Kaggle trong mục này thuộc artifact đối chứng tại commit `155f971`, không được chạy lại sau đợt sửa có mục tiêu cuối.)*
+### 5.4. Kiểm tra trên Kaggle CPU ngày 09/12/2026
+
+[Manifest](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) ghi SHA-256 của hai JAR cùng các tệp đầu vào. [JSON tổng hợp](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) ghi nhận Flyway Pha 2 thực hiện thành công V1 (`BASELINE`) và V2 (`SQL`).
+
+| Phép kiểm tra | Pha 1 | Pha 2 |
+|---|---:|---:|
+| B4 · Request lỗi / tổng request | 1 / 28,933 | 0 / 11,366 |
+| B5 · Kiểm tra phân trang đạt | 5/5 | 5/5 |
+| B5 · SELECT / request | 7 | 3 |
+| B6 · HTTP 201 / 409 / 400 / 5xx khi đặt đơn | 186 / 2,666 / 4 / 22 | 156 / 1,841 / 15 / 0 |
+| B6 · Đơn trong DB kể cả 8 đơn mẫu | 194 | 164 |
+| B6 · Tồn cuối + số suất đã bán so với tồn đầu | 286 / 275 | 275 / 275 |
+| B6 · Số món có tồn âm | 0 | 0 |
+
+B4 Pha 2 đạt 11,363/11,363 kiểm tra HTTP nhưng vượt ngưỡng P95 và P99. B5 đạt cả năm kiểm tra về tổng số đơn, trang không trùng, thứ tự, quyền sở hữu và chi tiết món.
+
+B6 không đặt ngưỡng k6. Hai kiểm tra trên mỗi lần đặt đơn đều thất bại khi gặp 5xx, nên 22 phản hồi 5xx của Pha 1 tạo ra 44 lượt kiểm tra thất bại. Pha 2 đạt 4,024/4,024 lượt kiểm tra vì script chấp nhận 201, 400 và 409. Chỉ có HTTP status nên chưa thể quy từng phản hồi cho một lỗi nghiệp vụ hay lỗi DB cụ thể. Xem [đối soát từng món và log k6](../../kaggle/results/phase2-final-kaggle/README.md).

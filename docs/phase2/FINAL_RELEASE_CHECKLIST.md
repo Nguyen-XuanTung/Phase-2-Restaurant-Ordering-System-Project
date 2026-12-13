@@ -30,11 +30,12 @@
 - [x] **Docker Compose E2E (`scripts/test-endpoints.py`):** **211/211 PASS** trên stack cô lập `18081` / `13306` (`failed = 0`, `cleanupVerified = True`, `fatal = None`), kiểm tra đầy đủ quyền đọc `INACTIVE` của `ADMIN`, `PUT` metadata bắt precondition và `DELETE` trả `ETag`.
 - [x] **Reset Harness (`scripts/test_reset_database.py`):** **7/7 OK** (kiểm chứng các chốt an toàn của `scripts/reset-database.py`).
 
-## 4. Kaggle Cloud Benchmark đối chứng (artifact `155f971`, không chạy lại sau đợt sửa cuối)
+## 4. Đối chứng Kaggle CPU ngày 09/12/2026
 
-- [x] Dataset riêng tư `tungbeng/byteme-phase2-benchmark-dataset` (v1) và Notebook `tungbeng/byteme-phase-2-benchmark` (v1, CPU `4 vCPU AMD EPYC 7B12`, Ubuntu 24.04.5, MySQL 8.0.46, OpenJDK 21, k6 v0.56.0) ghi nhận kết quả tại thời điểm commit `155f971`.
-- [x] Pha 2 ở `155f971` chứng minh: `0` `5xx` và `0` `400 EMPTY_CART`, bảo toàn 100% tồn kho (`275` suất món `14..18`, trái ngược Pha 1 dính `7` lỗi `5xx` từ xung đột khóa lạc quan chưa ánh xạ và bán lố `+8` suất), `0` lỗi trong `B4` (trái ngược Pha 1 dính `3` lỗi `Duplicate entry`), và giảm SQL `GET /api/orders` (`7.0 -> 3.0 Net Com_select`/req).
-- [x] Ghi nhận trung thực: `B4` suy giảm thông lượng/độ trễ có chủ đích (`P95 = 397.10 ms > 300 ms` trên Kaggle; `133.51 ms` ở Local) do lock neo `users`; trạng thái `COMPLETE` không đồng nghĩa mọi ngưỡng hiệu năng k6 đều đạt; `Idempotency-Key` giữ ở trạng thái `DEFERRED`.
+- [x] Ghi [môi trường và SHA-256](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) cho hai JAR trên cùng máy Intel Xeon 4 vCPU, Ubuntu 24.04.5, MySQL 8.0.46, Java 21 và k6 v0.56.0.
+- [x] Đối chiếu [kết quả B0–B7](../../kaggle/results/phase2-final-kaggle/README.md). Pha 2 đạt ngưỡng B2, B3, B5, B7. B0, B1, B4 vượt ngưỡng độ trễ. B6 không đặt ngưỡng.
+- [x] Ghi nhận P95 B4 Pha 2 là 623.75 ms trên Kaggle và 133.51 ms ở local. B5 trên Kaggle giảm từ 7 xuống 3 SELECT/request.
+- [x] Đối soát B6 trên Kaggle. Pha 1 tạo 186 đơn, có 22 phản hồi 5xx và lệch 11 suất. Pha 2 tạo 156 đơn, có 15 phản hồi 400, 0 phản hồi 5xx và bảo toàn đủ 275 suất. `Idempotency-Key` vẫn ở trạng thái `DEFERRED`.
 
 ## 5. Tài liệu, bảo mật & vệ sinh Git trước bàn giao
 

@@ -33,5 +33,6 @@ Thư mục này tập trung toàn bộ đặc tả thiết kế, quyết định
 ## 4. Dữ liệu thực nghiệm và tài liệu rà soát lịch sử
 
 - Kết quả benchmark cục bộ Pha 2 (`B0` đến `B7`): [benchmarks-local/all_results.json](benchmarks-local/all_results.json)
-- Kết quả benchmark Kaggle CPU (baseline Pha 1 lịch sử và đối chứng Pha 1 vs Pha 2): [`kaggle/results/phase1-baseline/`](../../kaggle/results/phase1-baseline/README.md) và [`kaggle/results/phase2-final-kaggle/`](../../kaggle/results/phase2-final-kaggle/README.md)
+- [Đối chứng Kaggle CPU ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md) gồm B0–B7, đối soát SQL và tồn kho, [JSON tổng hợp](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) và [manifest hai JAR](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json).
+- [Kết quả Kaggle lịch sử của Pha 1](../../kaggle/results/phase1-baseline/README.md) thuộc lần đo riêng.
 - Hồ sơ thảo luận và đối chiếu đặc tả ban đầu: [Kế hoạch phạm vi `00-handoff.md`](00-handoff.md), [Nhật ký rà soát đặc tả](PHASE2_SPEC_REVIEW_LOG.md), [Bản nháp đánh giá V1](PHASE2_SPEC_REVIEW_V1.md)

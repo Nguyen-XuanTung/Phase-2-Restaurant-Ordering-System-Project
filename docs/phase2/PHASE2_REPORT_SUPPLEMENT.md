@@ -38,9 +38,16 @@
 ### X.3. Tổng kết kết quả kiểm chứng và đối chiếu hiệu năng
 - **Kiểm thử tự động Maven (`.\mvnw.cmd -B test`):** **123/123 PASS** trên 14 lớp test (0 fail, 0 error, 0 skip), bao gồm `ArchitectureTest` (5/5), `DatabaseMigrationAndQueryTests` (7/7 gồm cả rollback `U2`) và `ConcurrencyCorrectnessTests` (`C01` đến `C13`: 13/13 trên MySQL 8.4 Testcontainers).
 - **Kiểm thử Black-box và Harness:** `scripts/test-endpoints.py` trên Docker Compose đạt **211/211 PASS** (`0` fail, `cleanupVerified=True`); `scripts/test_reset_database.py` đạt **7/7 OK**.
-- **Đo SQL N+1 (`GET /api/orders?page=0&size=20`, mốc `155f971`):** Net `Com_select` / request = **3.00** (Net `Questions` / request = **8.00**, giảm một nửa so với 16 `Questions` ở Pha 1).
+- **Đo SQL N+1 cục bộ (`GET /api/orders?page=0&size=20`, mốc `155f971`):** Net `Com_select` / request = **3.00** (Net `Questions` / request = **8.00**, giảm một nửa so với 16 `Questions` ở Pha 1).
 - **Benchmark cục bộ (`B0` đến `B7`, thuộc artifact `155f971`):**
   - Toàn bộ kịch bản đọc và hỗn hợp đạt yêu cầu (`B1`: 1,984.77 RPS; `B2`: 1,607.73 RPS; `B5`: 744.58 RPS; `B7`: 1,256.27 RPS với 0% lỗi).
   - Trong `B6` (đợt conservation audit riêng 20 VUs/40s sau `reset-db.sql`, 6,325 requests): **166 đơn `201 Created`**, **2,992 `409`**, **3 `400 EMPTY_CART`**, **0 lỗi `5xx`**, tồn kho 5 món `14..18` bảo toàn chính xác (`total_orders = 174`, `neg_stock_count = 0`).
   - Trong `B4`, độ trễ P95 tăng có chủ đích từ `18.29ms` lên `133.51ms` do `OD-03` tuần tự hóa 100 VUs dùng chung 3 tài khoản trên khóa `users` (tỷ lệ lỗi 2.78% phát sinh từ việc `b4_cart.js` cục bộ chọn ngẫu nhiên món 12 đang `INACTIVE`).
-- **Đối chứng Kaggle Cloud CPU (`DONE` tại mốc artifact `155f971`, 4 vCPU `AMD EPYC 7B12`, Ubuntu 24.04.5, MySQL 8.0.46):** Thực thi tuần tự `application-phase1.jar` (`14ee56ea...`) và `application-phase2.jar` (`2ac41095...`, không chạy lại sau commit `c3f7ec2`) qua [`kaggle/script/byteme_kaggle_benchmark.ipynb`](../../kaggle/script/byteme_kaggle_benchmark.ipynb) (`tungbeng/byteme-phase-2-benchmark`, Version 1). Kết quả tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md) cho thấy Pha 2 giảm `GET /api/orders` từ `7.0` xuống **`3.0` Net `Com_select`/req** (`B5` tăng từ `626.73` lên **`657.11` RPS**, `P95` giảm từ `67.65ms` xuống `54.58ms`), loại bỏ **`7` phản hồi lỗi HTTP `5xx`** (do xung đột khóa lạc quan Hibernate trên `CartItem` chưa được ánh xạ ở Pha 1) và **`+8` suất bán lố** của Pha 1 trong `B6` (**`0` `5xx`**, **`0` `EMPTY_CART`**, bảo toàn 100% `275` suất tồn kho món `14..18`), đồng thời xóa bỏ `3` lỗi `Duplicate entry` của Pha 1 trong `B4` (chấp nhận tăng `P95` `B4` từ `55.02ms` lên `397.10ms` khi 100 VUs tuần tự trên khóa neo `users` của 3 tài khoản).
+
+### X.4. Kết quả Kaggle CPU ngày 09/12/2026
+
+Trong lần [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md), hai pha dùng chung máy Intel Xeon 4 vCPU và MySQL 8.0.46.
+
+- **B5** giảm từ 7 xuống 3 SELECT/request. RPS tăng từ 487.34 lên 515.56, P95 giảm từ 118.22 xuống 101.16 ms.
+- **B4** giảm từ 1 request lỗi xuống 0, nhưng P95 tăng từ 102.84 lên 623.75 ms khi tối đa 100 VU dùng chung 3 tài khoản.
+- **B6** giảm từ 22 phản hồi 5xx xuống 0 và từ 186 đơn thành công xuống 156. Tồn cuối cộng số suất đã bán ở Pha 1 là 286, cao hơn tồn đầu 11 suất. Pha 2 khớp đủ 275 suất và ghi nhận 15 phản hồi 400, 1,841 phản hồi 409. Script không phân loại nguyên nhân trong nội dung phản hồi.

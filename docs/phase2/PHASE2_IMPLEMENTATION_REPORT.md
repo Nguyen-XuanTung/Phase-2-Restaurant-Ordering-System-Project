@@ -3,7 +3,7 @@
 - **Dự án:** ByteMe: Restaurant Ordering Backend
 - **Nhánh làm việc:** `TungBeng` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
 - **Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4 (InnoDB `REPEATABLE READ`), Spring Data JPA / Hibernate 6, Flyway
-**Trạng thái:** Hoàn tất triển khai, tinh chỉnh clean-code và xác minh đầy đủ cả môi trường cục bộ lẫn đối chứng **Kaggle Cloud CPU (`DONE`)** tại [`kaggle/results/phase2-final-kaggle/README.md`](../../kaggle/results/phase2-final-kaggle/README.md).
+Báo cáo ghi nhận kết quả triển khai, kiểm thử cục bộ và [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
 
 ---
 
@@ -17,7 +17,7 @@ Giai đoạn 2 của dự án ByteMe tập trung xử lý các lỗ hổng toàn
 | **G1 (Schema & Flyway)** | Bổ sung `flyway-core`/`flyway-mysql`, `Phase1BaselineValidator`, `ddl-auto: validate`, `V1` baseline, `V2` cột `version`, `CHECK`, composite index và `U2` rollback thủ công | `Phase1BaselineValidator`, [`V1`](../../src/main/resources/db/migration/V1__init_baseline_schema.sql), [`V2`](../../src/main/resources/db/migration/V2__phase2_concurrency_and_constraints.sql), [`U2`](migrations/U2__phase2_rollback_manual.sql) | Hoàn thành |
 | **G2 (Concurrency P0)** | Khóa neo `users`, Atomic SQL tồn kho, `foodId ASC`, Conditional Order Transition (`OrderDto.withTransition`), `ETag`/`If-Match`/`428`/`409`, `GlobalErrors` | `FoodRepositoryImpl`, `OrderRepositoryImpl`, `PersistenceContextSync`, `UserRepository`, `CartService`, `OrderService`, `FoodService`, `FoodController`, `GlobalErrors` | Hoàn thành |
 | **G3 (Read Path & Observability)** | Two-Stage Fetching (`OrderRepository.findPage`), kiểm chứng `EXPLAIN` MySQL 8.4, `CorrelationIdFilter` | `OrderRepository`, `CorrelationIdFilter`, `DatabaseMigrationAndQueryTests` | Hoàn thành |
-| **G4 (Verification & Bench)** | 123/123 Maven tests (`C01` đến `C13`, 7/7 Migration/Query/Rollback), xác minh rollback `U2` trên MySQL 8.4; các số liệu Local & Kaggle `B0` đến `B7` thuộc artifact mốc `155f971` | `ConcurrencyCorrectnessTests`, `DatabaseMigrationAndQueryTests`, [`benchmarks-local/all_results.json`](benchmarks-local/all_results.json), [`kaggle_benchmark_summary.json`](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) | Hoàn thành (benchmark thuộc artifact `155f971`) |
+| **G4 (Verification & Bench)** | 123/123 Maven tests (C01–C13, 7/7 Migration/Query/Rollback), xác minh rollback U2 trên MySQL 8.4 | `ConcurrencyCorrectnessTests`, `DatabaseMigrationAndQueryTests`, [local ở mốc 155f971](benchmarks-local/all_results.json), [Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/kaggle_benchmark_summary.json) | Đã đo B0–B7. Pha 2 vượt ngưỡng độ trễ B0, B1, B4 trên Kaggle. |
 
 ---
 
@@ -183,15 +183,13 @@ Nếu dùng trực tiếp `LEFT JOIN FETCH o.items` chung với `Pageable`, Hibe
 
 ## 7. Đánh giá chính sách runtime (`IMP-14`) & phạm vi trì hoãn (`IMP-13`)
 
-### 7.1. Đánh giá trung thực `IMP-14` (HikariCP runtime mặc định vs Kaggle)
-Theo [`ADR-004`](adr/ADR-004-deferred-scope-and-runtime-policy.md), cấu hình ứng dụng trong `application.yml` giữ nguyên mặc định của Spring Boot (HikariCP `maximum-pool-size = 10`, Tomcat `threads.max = 200`, `spring.jpa.open-in-view: false`, BCrypt cost factor 10). Riêng các đợt chạy benchmark đối chứng trên Local và Kaggle Cloud (thuộc artifact tại commit `155f971`, không chạy lại sau đợt sửa cuối) đặt biến môi trường `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`.
+### 7.1. Cấu hình và bằng chứng cho IMP-14
 
-Trong toàn bộ chuỗi benchmark ở mốc `155f971` (với mức tải lên tới 300 VUs ở `B1`, 200 VUs ở `B2`/`B7`, và 500 VUs ở `B0`), hệ thống ghi nhận:
-- 0 lỗi `ConnectionTimeoutException` từ HikariCP.
-- 0 lỗi `5xx` hay từ chối kết nối do cạn kiệt Tomcat worker threads.
-- Điểm giới hạn hiệu năng duy nhất ở `B3`/`B0` nằm tại chi phí CPU thuần của BCrypt cost=10 (~`64 ms` Local / ~`147 ms` Kaggle 4 vCPU), không phải nghẽn connection pool.
+Theo [ADR-004](adr/ADR-004-deferred-scope-and-runtime-policy.md), ứng dụng giữ HikariCP tối đa 10 kết nối, Tomcat tối đa 200 luồng, `open-in-view=false` và BCrypt cost 10. Benchmark local ở mốc `155f971` và [lần đo Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) đều đặt `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`.
 
-Vì không xuất hiện bằng chứng nghẽn pool hay thread thrashing, việc điều chỉnh tham số Tomcat hoặc HikariCP ở `IMP-14` là không cần thiết và được giữ nguyên theo `ADR-004`.
+B3 Pha 2 có P50 khoảng 64 ms ở local và 218.44 ms trên Kaggle. Đây là độ trễ HTTP của cả lần đăng nhập. Trong B6 trên Kaggle, tổng thời gian chờ khóa dòng tăng từ 7,961 lên 103,378 ms.
+
+Giữ quyết định cấu hình hiện tại. Dữ liệu Kaggle chưa có chuỗi đo CPU, số luồng Tomcat bận và thời gian chờ kết nối HikariCP để phân biệt ảnh hưởng của từng thành phần. Cần thu thập các chỉ số này trước khi đề xuất thay đổi kích thước pool.
 
 ### 7.2. Trạng thái `IMP-13` (`Idempotency-Key` ở trạng thái `DEFERRED`) và giới hạn còn lại
 Hạng mục `Idempotency-Key` cho `POST /api/orders` (`OD-06`) tiếp tục giữ trạng thái trì hoãn (`DEFERRED`) ngoài phạm vi Pha 2. Cơ chế `OD-03` (Lock Anchor `users`) xử lý double checkout đồng thời (`C02`: 1 đơn `201`, các request còn lại `400 EMPTY_CART`), và `400 EMPTY_CART` khi retry sau timeout (`C09`) tránh tạo đơn thứ hai khi giỏ rỗng; tuy nhiên đây không phải cơ chế idempotent replay thực sự vì client không nhận lại `OrderDto` của đơn đã tạo và có thể tạo đơn mới nếu thêm lại món trước khi retry. Giới hạn rate limiter chỉ lưu trong bộ nhớ trên một node và chưa hỗ trợ proxy `X-Forwarded-For`.
