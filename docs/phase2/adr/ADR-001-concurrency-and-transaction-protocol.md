@@ -174,7 +174,7 @@ Chốt phê duyệt đồng thời `OD-01`, `OD-03`, `OD-04` như sau:
 3. **Bảo toàn Audit Trail:**
    - Khi Employee hủy đơn đã `CONFIRMED` hoặc `PROCESSING`, câu lệnh `UPDATE` **không** ghi đè hay xóa `confirmed_by` và `confirmed_at`; chỉ cập nhật `status = 'CANCELLED'`, `cancelled_at = :now`, `version = version + 1`, `updated_at = :now`.
 4. **Đồng bộ `Order` DTO trả về (`OrderDto.withTransition`):**
-   - Sau conditional `UPDATE` trên bảng `orders`, `OrderService` dùng `OrderDto.withTransition(order, nextStatus, confirmedBy, confirmedAt, cancelledAt, completedAt, updatedAt)` (tái sử dụng `OrderDto.fromEntity(order)`) kết hợp trạng thái/version mới vừa chuyển tiếp để dựng DTO trả về chuẩn xác, không phụ thuộc đọc lại thực thể sau bulk `UPDATE`.
+   - Sau conditional `UPDATE` trên bảng `orders`, `OrderService` gọi phương thức instance `OrderDto.fromEntity(order).withTransition(nextStatus, nextConfirmedBy, nextConfirmedAt, nextCancelledAt, nextCompletedAt, nextUpdatedAt)` để dựng DTO trả về với trạng thái/dấu thời gian vừa chuyển tiếp mà không phụ thuộc truy vấn lại entity sau bulk `UPDATE` (lưu ý `OrderDto` hiện có 18 trường và không xuất trường `version`).
 
 ---
 
@@ -212,7 +212,7 @@ Nếu giao thức khóa mới phát sinh hồi quy chức năng hoặc tranh ch�
 
 - **Yêu cầu Pha 2:** `REQ-P0-01` (Atomic Inventory Reservation), `REQ-P0-02` (Cart Concurrency & First-Cart Race), `REQ-P0-03` (Order Lifecycle & Single Refund), `REQ-P0-05` (Concurrency Error Handling).
 - **Bất biến nghiệp vụ:** `INV-01` ($stock \ge 0$), `INV-02` (No Overselling), `INV-03` (Atomic Checkout Rollback), `INV-04` (Single Cancellation Refund), `INV-05` (Valid State Machine), `INV-06` (No Cart Lost Update), `INV-07` (Single Checkout per Cart Snapshot), `INV-08` (Ownership & RBAC), `INV-10` (Clean Rollback + 409 Contract), `INV-11` (Audit Trail).
-- **Design Contracts:** `DC-01` đến `DC-08` trong `docs/phase2/PHASE2_FINAL_REQUIREMENTS_AND_DESIGN_SPEC.md`.
+- **Tài liệu triển khai chi tiết:** xem [Báo cáo triển khai Pha 2](../PHASE2_IMPLEMENTATION_REPORT.md) và các ADR `ADR-001` đến `ADR-004`.
 
 ---
 
@@ -228,3 +228,11 @@ Nếu giao thức khóa mới phát sinh hồi quy chức năng hoặc tranh ch�
    - `TC-05`, `TC-06`, `TC-07`, `TC-08`, `TC-09`: 2 luồng cancel đơn `PENDING` (chỉ 1 thành công, hoàn kho 1 lần, luồng kia 409), confirm vs cancel race, Employee hủy `CONFIRMED` giữ nguyên `confirmed_by`/`confirmed_at`, Customer bị chặn 409 khi hủy `CONFIRMED`.
    - `TC-16`: Hai giỏ đảo ngược thứ tự món `(1, 2)` vs `(2, 1)` chạy đồng thời không Deadlock 1213.
    - `TC-18`: Unit/WebMvc test cho `GlobalErrors` với `OptimisticLockingFailureException`, `CannotAcquireLockException`, `TransactionSystemException` bọc deadlock (409) vs `TransactionSystemException` không phải concurrency (500).
+
+---
+
+## 10. Ghi chú đối chiếu mã nguồn `HEAD`
+
+- Phương thức khóa người dùng thực tế trong mã nguồn là `UserRepository.lockIdForUpdate(Long id)` (các tài liệu đặc tả trước G0 từng gọi dự kiến là `findByIdForUpdate`).
+- Trong `FoodRepositoryImpl`, `decrementStockAtomic` luôn gọi `PersistenceContextSync.refreshIfManaged` kể cả khi `updated == 0`, trong khi `incrementStockAtomic` chỉ gọi khi `updated > 0`.
+- Bộ kiểm thử đồng thời được đặt tên `C01` đến `C13` trong `ConcurrencyCorrectnessTests` (13/13 PASS trên MySQL 8.4 ở `HEAD`), và `GlobalErrors` còn xử lý thêm nhánh `413 PAYLOAD_TOO_LARGE`, `428 VERSION_PRECONDITION_REQUIRED` và lỗi SQL `22xxx`/`23xxx`/`3819`.

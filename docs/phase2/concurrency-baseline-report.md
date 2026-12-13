@@ -1,3 +1,10 @@
+> [!NOTE]
+> **Ghi chú đính chính kiểm toán (tài liệu lịch sử Pha 1, không viết lại nội dung thực nghiệm):**
+> - Trong Mục 4 bên dưới, có **7** kịch bản phân loại `VERIFIED_VIOLATION` (`C01`, `C02`, `C03`, `C04`, `C05`, `C07`, `C10`) và **3** kịch bản `VERIFIED_SAFE_FOR_TESTED_SCENARIO` (`C06`, `C08`, `C09`). Con số `6` trong Mục 7 chỉ phản ánh 6 nhóm đề mục ở Mục 5 (nơi `C03` và `C04` được gộp chung).
+> - Trong `Phase1ConcurrencyProbe`, ca `C06` chỉ gắn nhãn `CLI_VALIDATED` với 0 assertion tự động trong JVM.
+> - Tên trạng thái thực tế trong mã nguồn là `PROCESSING` và `SHIPPING` (Mục 5 từng ghi nhầm `PREPARING`/`DELIVERING`); mã lỗi chuyển trạng thái đơn thực tế là `INVALID_ORDER_TRANSITION` (không phải `INVALID_ORDER_STATUS`).
+> - Các phương án đề xuất ở Mục 6 mang tính tham khảo thời điểm probe Pha 1 và đã được thay thế bởi các quyết định kiến trúc chính thức trong `ADR-001`..`ADR-004`.
+
 # Báo cáo kỹ thuật: kiểm toán tranh chấp đồng thời & bất biến nghiệp vụ mã nguồn Pha 1 (P2-02)
 
 > **Dự án**: ByteMe: Restaurant Ordering System Backend
@@ -252,6 +259,6 @@ flowchart TD
 
 1. **Tính Toàn Vẹn Của Bộ Regression Suite**: Toàn bộ **90/90 tests** mặc định của dự án vẫn pass 100% trong thời gian 01:16 min. File probe `Phase1ConcurrencyProbe.java` được đặt tên theo quy ước an toàn `*Probe.java`, hoàn toàn độc lập và không can thiệp vào build CI mặc định.
 2. **Tính Toàn Vẹn Của Mã Nguồn Pha 1**: **Không có bất kỳ dòng code nghiệp vụ nào trong `src/main/java/` bị thay đổi** trong phiên làm việc này. Baseline code vẫn giữ nguyên trạng thái đóng băng tại commit `510f6415b6af535ceec77213f0b0c7d5082123f7`.
-3. **Giá Trị Bằng Chứng**: Đã chứng minh bằng thực nghiệm 10/10 kịch bản tranh chấp trên MySQL 8.4 InnoDB, trong đó 6 kịch bản vi phạm bất biến nghiêm trọng được xác minh và ghi nhận chi tiết, tạo tiền đề khoa học vững chắc cho các cải tiến kiến trúc của Pha 2.
+3. **Giá Trị Bằng Chứng**: Đã kiểm chứng 10/10 kịch bản tranh chấp trên MySQL 8.4 InnoDB, trong đó xác nhận **7 kịch bản `VERIFIED_VIOLATION`** (`C01`, `C02`, `C03`, `C04`, `C05`, `C07`, `C10`, tổng hợp thành 6 nhóm vấn đề ở Mục 5) làm cơ sở cho thiết kế Pha 2.
 
 **Nghiệm thu Task P2-02**: **HOÀN THÀNH (DONE)**.

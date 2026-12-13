@@ -169,3 +169,10 @@ Sau khi rà soát thực tế các kịch bản cạnh tranh trên `FoodControll
 
 4. **Kiểm chứng bổ sung (`ConcurrencyCorrectnessTests` `C12` đến `C13`, `FoodServiceTest`, `FoodCartSecurityTest`):**
    - Bổ sung kiểm chứng trên MySQL 8.4 cho luồng `ADMIN` đọc món `INACTIVE` và mở bán lại, từ chối cập nhật metadata thiếu hoặc sai version, hai `ADMIN` sửa metadata đồng thời, `PUT` metadata đua với `PUT` tồn kho, và `PUT` cũ không thể phục sinh món đã `DELETE`.
+
+---
+
+## 10. Ghi chú đối chiếu mã nguồn `HEAD`
+
+- Trong `FoodService.updateFood`, luồng thực thi gọi `findFoodForUpdate(id)` để khóa dòng trước khi kiểm tra precondition và cập nhật thực thể.
+- Kịch bản `scripts/test-endpoints.py` (ghi nhận tại `c3f7ec2`) kiểm tra `ADMIN` đọc món `INACTIVE` cùng `ETag` trên `GET`/`PUT`/`DELETE`, nhưng chưa kiểm tra header `ETag` trên `POST /api/foods`; `DELETE /api/foods/{id}` giữ đúng quyết định hỗ trợ `If-Match` tùy chọn và không ép `428` khi thiếu header.
