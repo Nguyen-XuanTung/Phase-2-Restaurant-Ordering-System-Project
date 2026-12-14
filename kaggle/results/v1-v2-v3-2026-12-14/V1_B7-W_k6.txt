@@ -1,0 +1,32 @@
+
+     ✓ orders
+     ✓ menu
+     ✓ add
+     ✗ checkout
+      ↳  76% — ✓ 2188 / ✗ 667
+     ✗ refund
+      ↳  96% — ✓ 2101 / ✗ 87
+     ✓ search
+     ✓ cart
+
+   ✗ checks.........................: 98.79% 61603 out of 62357
+     data_received..................: 153 MB 1.7 MB/s
+     data_sent......................: 17 MB  190 kB/s
+     http_req_blocked...............: avg=164.61µs min=2.22µs  med=7.48µs   max=180.56ms p(90)=11.81µs  p(95)=19.97µs  p(99)=1.67ms  
+     http_req_connecting............: avg=89.69µs  min=0s      med=0s       max=153.55ms p(90)=0s       p(95)=0s       p(99)=205.62µs
+   ✓ http_req_duration..............: avg=75.84ms  min=2.09ms  med=50.17ms  max=798.2ms  p(90)=177.71ms p(95)=236.42ms p(99)=381.23ms
+       { expected_response:true }...: avg=73.88ms  min=2.09ms  med=49.24ms  max=798.2ms  p(90)=172.26ms p(95)=227.94ms p(99)=365.26ms
+   ✓ http_req_failed................: 1.20%  754 out of 62357
+     http_req_receiving.............: avg=1.13ms   min=19.5µs  med=65.05µs  max=271.83ms p(90)=1.05ms   p(95)=3.02ms   p(99)=24.07ms 
+     http_req_sending...............: avg=1.88ms   min=7.34µs  med=22.65µs  max=255.78ms p(90)=1.78ms   p(95)=8.58ms   p(99)=45.98ms 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=72.82ms  min=1.96ms  med=47.43ms  max=797.84ms p(90)=171.98ms p(95)=230.42ms p(99)=371.62ms
+     http_reqs......................: 62357  692.62594/s
+     iteration_duration.............: avg=150.24ms min=52.91ms med=109.73ms max=1.58s    p(90)=271.44ms p(95)=363.42ms p(99)=761.24ms
+     iterations.....................: 57314  636.611177/s
+     vus............................: 2      min=2              max=200
+     vus_max........................: 200    min=200            max=200
+
+
+--- STDERR ---
+time="2026-12-13T20:18:48Z" level=error msg="thresholds on metrics 'checks' have been crossed"

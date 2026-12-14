@@ -1,7 +1,55 @@
 # Báo cáo kiểm thử và xác minh chất lượng Pha 2: ByteMe
 
 - **Dự án:** ByteMe Restaurant Ordering Backend
-- **Nhánh:** `TungBeng`
+- **Nhánh:** `newVi`
+- **Bản nộp V4** được kiểm tra với MySQL local 9.4 và [đo tải trên Kaggle](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) với MySQL 8.0.46.
+
+## Kết quả V4 ngày 14/12/2026
+
+### Kiểm thử local
+
+| Bộ kiểm tra | Kết quả | Môi trường và phạm vi |
+|---|---:|---|
+| Maven | 126/126 | JDK 21, 14 lớp, 0 lỗi, 0 bỏ qua. Gồm 13 ca đồng thời, 5 kiểm tra ArchUnit và 7 kiểm tra migration/truy vấn. |
+| API đầu cuối | 211/211 | JAR V4 chạy tại cổng 18093, dữ liệu kiểm thử được dọn thành công (`cleanup=True`). |
+| k6 B4-D rút gọn | 250/250 | 5 VU, 250 vòng lặp. |
+| k6 B7-W rút gọn | 278/278 | 5 VU, 250 vòng lặp. Cả 14 đơn đã hủy, 0 món lệch kho. |
+
+Máy kiểm tra V4 thiếu Docker. Nhóm chạy Maven trên bản sao bộ test, thay phần khởi tạo Testcontainers bằng MySQL 9.4 cục bộ cô lập. Kiểm thử API dùng MySQL client trực tiếp để chuẩn bị và dọn dữ liệu. Các kiểm tra nghiệp vụ được giữ nguyên. Chưa xác minh lại V4 trên Docker Compose hoặc Testcontainers MySQL 8.4. Hai bài k6 rút gọn chỉ kiểm tra luồng chức năng.
+
+So với bộ 123 ca ở mục 2, [FoodServiceTest](../../src/test/java/org/example/FoodServiceTest.java) tăng lên 14 và [OrderIntegrationTest](../../src/test/java/org/example/OrderIntegrationTest.java) tăng lên 16.
+
+| Ca bổ sung | Hành vi kiểm tra |
+|---|---|
+| `menuAndSearchCacheSeparateKeysAndInvalidateOnFoodChanges` | Tách khóa thực đơn và tìm kiếm, lấy dữ liệu mới sau thay đổi món. |
+| `menuFollowsCommittedReservationsAndRefundsOnly` | Trong giao dịch có thể đọc kho đã thay đổi. Rollback giữ dữ liệu đã cache, checkout và hủy thành công làm mới kết quả. |
+| `atomicAddReturnsUpdatedCartAndRejectsOverflow` | Cộng đúng số lượng và từ chối khi cộng tràn số. Giỏ được giữ nguyên sau lỗi. |
+
+### Đối soát Kaggle V4
+
+[CSV](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_comparison.csv) ghi 0 kiểm tra thất bại ở cả 10 bài V4. Có 6/9 bài đạt ngưỡng gồm B1, B2, B3, B5, B4-D và B7-W. B0 và B4 vượt P95 và P99. B7 chỉ vượt P99. B6 không có ngưỡng.
+
+| Kiểm tra sau tải | Kết quả V4 |
+|---|---|
+| B4 và B4-D | Số lần thêm trả 200 khớp lượng tăng thực tế, lần lượt 4.802 và 11.762. |
+| B5 | Đạt kiểm tra phân trang. Phép đo SQL riêng ghi 3 SELECT và 8 Questions mỗi request. |
+| B6 | 141 phản hồi 201, 1.621 phản hồi 409, 22 phản hồi 400 và 0 phản hồi 5xx khi đặt đơn. Trong DB có 149 đơn gồm 8 đơn mẫu. |
+| B7-W | 3.156 lần thêm, đặt và hủy thành công. Không còn đơn chưa hủy hay món lệch kho. |
+
+Trong B6, k6 tính cả 400 và 409 vào tỷ lệ HTTP lỗi 46,01%, trong khi kiểm tra nghiệp vụ chấp nhận hai mã này. [Bộ đếm](../../kaggle/results/v1-v2-v3-v4-2026-12-14/V4_B6_summary.json) chỉ phân loại theo trạng thái HTTP. Bảng sau lấy từ `V4 → B6 → b6_conservation` trong [JSON tổng hợp](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_benchmark_summary.json).
+
+| ID món | Tồn cuối | Số bán mới | Tổng | Tồn đầu |
+|---|---:|---:|---:|---:|
+| 14 | 45 | 35 | 80 | 80 |
+| 15 | 0 | 30 | 30 | 30 |
+| 16 | 15 | 30 | 45 | 45 |
+| 17 | 43 | 27 | 70 | 70 |
+| 18 | 7 | 43 | 50 | 50 |
+
+## Phụ lục lịch sử · Kiểm thử trước V4 trên nhánh `TungBeng`
+
+Các mục 1–5 dưới đây giữ nguyên phạm vi và số liệu của các lần kiểm tra trước.
+
 - **Phạm vi:** Kiểm thử đơn vị, kiểm thử kiến trúc (ArchUnit), kiểm thử tích hợp MySQL 8.4 (Testcontainers), kiểm thử đồng thời (`C01` đến `C13`), kiểm thử rollback `U2`, kiểm thử bảo mật đăng ký và xử lý ngoại lệ.
 **Lưu ý môi trường:** Toàn bộ bộ kiểm thử Maven (123/123) và kịch bản Docker Compose E2E (211/211 trên cổng cô lập `18081` / `13306`, `cleanup=True`, `fatal=None`) được xác minh sau đợt sửa có mục tiêu trên Windows và Docker MySQL 8.4. Kết quả `test_reset_database.py` (7/7) và benchmark local thuộc mốc `155f971`. Mục 5.4 dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
 

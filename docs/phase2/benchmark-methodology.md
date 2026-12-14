@@ -2,12 +2,9 @@
 
 ## 1. Mục đích và Phạm vi
 
-Tài liệu mô tả cách đo baseline Pha 1 và đối chứng hai pha. Phần Kaggle căn cứ vào [lần chạy ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md). So sánh hai JAR trong cùng lần chạy để giữ cố định môi trường.
+[Phiên chính thức trên Kaggle CPU](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) ngày 14/12/2026 đo lần lượt V1, V2, V3 và V4 trên cùng một máy. V1 → V4 đánh giá cả Pha 2. V2 → V4 xem xét tác động của cache. V3 → V4 đánh giá việc khôi phục giỏ hàng. Nhánh `newVi` nộp mã V4 và kết quả bốn bản.
 
-Mọi thử nghiệm phải tuân thủ nghiêm ngặt nguyên tắc:
-1. **Zero Production Modification**: Không chỉnh sửa mã nguồn nghiệp vụ `src/main/java` hoặc schema gốc để "tối ưu trước".
-2. **Deterministic Reset**: Trạng thái cơ sở dữ liệu phải được đưa về đúng snapshot D0 chuẩn thông qua `scripts/reset-db.sql` trước và giữa các kịch bản kiểm thử ghi (write workloads).
-3. **Phân tách rạch ròi giữa môi trường cục bộ (Local) và Kaggle Cloud**: Mọi số liệu đo đạc phải ghi rõ thông số phần cứng, hệ điều hành và cấu hình runtime tương ứng.
+Giữ riêng dữ liệu local, [phiên V1–V2 ngày 09/12](../../kaggle/results/phase2-final-kaggle/README.md) và [phiên V1–V3 ngày 14/12](../../kaggle/results/v1-v2-v3-2026-12-14/README.md). Tỷ lệ thay đổi được tính từ số chưa làm tròn trong cùng phiên theo công thức `(giá trị sau / giá trị trước − 1) × 100%` khi giá trị trước khác 0. Với số lỗi bằng 0, báo cáo số đếm trực tiếp.
 
 ---
 
@@ -40,7 +37,9 @@ Mọi thử nghiệm phải tuân thủ nghiêm ngặt nguyên tắc:
 +--------------------------------------------------------------------------+
 ```
 
-### 2.2. So sánh Môi trường Thực thi: Local vs Kaggle Cloud
+### 2.2. Môi trường benchmark local lịch sử và Kaggle CPU
+
+Cột local mô tả bộ đo hiệu năng lịch sử, tách riêng với [kiểm thử chức năng V4](PHASE2_TEST_REPORT.md) trên MySQL 9.4.
 
 | Đặc tính kỹ thuật | Môi trường Local (Windows) | Môi trường Kaggle Cloud (Linux) |
 | :--- | :--- | :--- |
@@ -51,16 +50,16 @@ Mọi thử nghiệm phải tuân thủ nghiêm ngặt nguyên tắc:
 | **Java Runtime** | Oracle JDK 21.0.10 LTS | OpenJDK 21.0.13.1 |
 | **Cạnh tranh tài nguyên** | Phân tách tốt giữa Docker VM và tiến trình k6 | Cả 3 tiến trình (MySQL, JVM, k6) tranh chấp 4 vCPUs |
 
-[Manifest Kaggle](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) ghi JVM `-Xms2g -Xmx6g`, HikariCP tối đa 50 kết nối, Tomcat tối đa 200 luồng và BCrypt cost 10. Notebook đặt giới hạn đăng nhập theo IP và email lên 1,000,000 lượt mỗi 900 giây. Độ trễ HTTP phản ánh cả tải trên máy dùng chung. Muốn kết luận về bão hòa CPU hoặc pool cần thêm số đo tài nguyên.
+[Manifest V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_environment_manifest.json) ghi JVM `-Xms2g -Xmx6g`, HikariCP tối đa 50 kết nối, Tomcat tối đa 200 luồng và BCrypt cost 10. Notebook đặt giới hạn đăng nhập theo IP và email lên 1,000,000 lượt mỗi 900 giây. Độ trễ HTTP phản ánh cả tải trên máy dùng chung. Muốn kết luận về bão hòa CPU hoặc pool cần thêm số đo tài nguyên.
 
 ---
 
-## 3. Ma trận kịch bản đo lường (Benchmark Suite Matrix: B0 đến B7)
+## 3. Mười kịch bản trên Kaggle
 
-Bộ công cụ kiểm thử được chuẩn hóa thành 8 kịch bản chuyên biệt:
+Bộ đo V1–V4 giữ tám bài B0–B7 và bổ sung B4-D, B7-W. Một VU là một người dùng ảo. RPS tính trên các request HTTP, trong khi một vòng lặp có thể tạo nhiều request.
 
 ### B0: Historical Compatible Baseline
-- B0 lặp lại chuỗi thao tác của [bài đo Pha 1 lịch sử](../../kaggle/results/phase1-baseline/README.md). Số liệu đối chứng dùng B0 của cả hai JAR trong cùng phiên Kaggle.
+- B0 lặp lại chuỗi thao tác của [bài đo Pha 1 lịch sử](../../kaggle/results/phase1-baseline/README.md). Số liệu đối chứng dùng B0 của cả bốn JAR trong cùng phiên Kaggle.
 - **Kịch bản**: 50 VUs (30s) $\to$ 200 VUs (60s) $\to$ 500 VUs (60s) $\to$ 0 (30s).
 - **Vòng lặp VU**: `GET /api/foods` $\to$ `GET /api/foods/search?q=phở` $\to$ `GET /api/cart` $\to$ `POST /api/auth/token` $\to$ `sleep(0.1s)`.
 - **Đặc điểm**: Mỗi vòng lặp thực hiện 1 lần xác thực mật khẩu BCrypt (chiếm 25% tổng số HTTP request).
@@ -104,6 +103,16 @@ B3 đo thông lượng và độ trễ toàn bộ yêu cầu đăng nhập với
   - 10% Lịch sử đơn hàng (`GET /api/orders`)
   - 5% Đăng nhập (`POST /api/auth/token`)
 
+B7 có tối đa 200 VU. Các thao tác cần token dùng chung ba tài khoản. Nhánh giỏ hàng chia đều xác suất giữa đọc và thêm món.
+
+### B4-D · Mỗi VU một giỏ
+
+[Kịch bản B4-D](../../kaggle/script/benchmarks/b4_distributed.js) dùng lại thao tác B4 với 100 tài khoản được đăng nhập trước, tối đa 100 VU. Với cả B4 và B4-D, mỗi lần thêm một đơn vị. So sánh chênh lệch tổng số lượng trong `cart_items` với số POST trả 200. Chỉ kiểm tra HTTP sẽ bỏ sót cập nhật bị mất.
+
+### B7-W · Đặt và hủy đơn
+
+[Kịch bản B7-W](../../kaggle/script/benchmarks/b7_writes.js) dùng 200 tài khoản đăng nhập trước. Mỗi món 14–18 bắt đầu với 500 suất. Xác suất theo vòng lặp gồm 60% xem thực đơn, 15% tìm kiếm, 10% xem giỏ, 10% xem đơn và 5% thêm món → đặt đơn → hủy. Nhánh cuối có tối đa ba request. Đối chiếu số đơn đã hủy, số đơn còn mở, số món lệch kho và kiểm tra từng bước. So sánh B7-W giữa các JAR, vì B7 có cơ cấu khác.
+
 ---
 
 ## 4. Chu kỳ kiểm thử & quy trình reset trạng thái
@@ -128,15 +137,20 @@ B3 đo thông lượng và độ trễ toàn bộ yêu cầu đăng nhập với
 
 ### 4.2. Quy trình trên Kaggle
 
-[Notebook](../../kaggle/script/byteme_kaggle_benchmark.ipynb) chuẩn bị lại CSDL trước mỗi pha, chạy Pha 1 rồi Pha 2, ghi lịch sử Flyway của Pha 2 và đo SQL, phân trang trước bộ tải. Danh sách `SUITES` yêu cầu reset D0 trước B0, B4, B6 và B7. Các giai đoạn tăng, giảm tải của từng script nằm trong thời gian đo.
+[Notebook](../../kaggle/script/byteme_kaggle_benchmark.ipynb) xác minh SHA-256 rồi chuẩn bị lại schema trước mỗi JAR. Sau khi ứng dụng sẵn sàng, notebook ghi lịch sử Flyway cho V2–V4, đo truy vấn và kiểm tra phân trang. Mỗi bản chạy B0–B7, B4-D rồi B7-W. Dữ liệu D0 được nạp lại trước B0, B4, B6, B7, B4-D và B7-W. Reset SQL tác động đến MySQL, cache vẫn theo vòng đời của JVM. Thời gian tăng và giảm tải nằm trong cửa sổ đo.
 
-Đọc mã thoát k6 cùng ngưỡng trong từng script. B0, B1, B2, B4, B5 và B7 đặt ngưỡng độ trễ và tỷ lệ lỗi. B3 chỉ đặt ngưỡng tỷ lệ lỗi. B6 cần đối soát riêng. Kết quả lưu trong [thư mục đối chứng](../../kaggle/results/phase2-final-kaggle/README.md).
+- **Kết quả k6.** Mã 99 cho biết có ngưỡng bị vi phạm. B3 chỉ đặt ngưỡng tỷ lệ HTTP lỗi. B6 đánh giá riêng. B7-W yêu cầu thêm 100% kiểm tra đạt. Các ngưỡng gốc nằm trong [kịch bản](../../kaggle/script/benchmarks/).
+- **Cơ sở dữ liệu.** Lấy hiệu số `Com_select`, `Innodb_row_lock_waits` và `Innodb_row_lock_time` trước và sau mỗi bài. Đây là bộ đếm toàn MySQL. Thời gian chờ cộng dồn tính bằng ms, có thể lớn hơn thời lượng bài đo. Phép đo B5 trên 20 request có bước hiệu chỉnh riêng.
+- **Ứng dụng.** `Deadlock_log_lines` đếm dòng log chứa thông báo deadlock trong cửa sổ k6. Đối chiếu mã SQL và API trong log khi cần. Tỷ lệ hit bằng `hit / (hit + miss)` từ log lúc dừng JVM của V3 hoặc V4, gộp tất cả kịch bản.
+- **Giới hạn.** Mỗi tổ hợp chỉ chạy một lần theo thứ tự cố định. JVM, MySQL và k6 dùng chung máy. B0 chạy sau khởi động, thời gian khởi động 332,318 giây của V4 không nằm trong k6. Không có số đo CPU, hàng đợi hay phân vị từng endpoint để kết luận nguyên nhân B0 và B7.
 
 ---
 
 ## 5. Hướng dẫn Tái lập (Step-by-Step Reproduction)
 
-### 5.1. Tái lập trên Môi trường Cục bộ (Local Windows)
+### 5.1. Quy trình tham chiếu của lần đo local lịch sử (Windows)
+
+Các đường dẫn và biến môi trường dưới đây thuộc cấu hình thử nghiệm cũ. Để khởi chạy V4 trên máy mới, dùng [hướng dẫn tại README](../../README.md#9-khởi-chạy-và-kiểm-thử).
 
 1. **Khởi động Database**:
    ```bash
@@ -169,8 +183,10 @@ B3 đo thông lượng và độ trễ toàn bộ yêu cầu đăng nhập với
    python scripts/run-benchmarks.py
    ```
 
-### 5.2. Tái lập trên Kaggle Cloud Notebook
+### 5.2. Chạy lại trên Kaggle khi có đủ bốn JAR
 
-1. Theo [hướng dẫn đóng gói](../../kaggle/script/README.md), chuẩn bị cả `application-phase1.jar` và `application-phase2.jar`, các tệp SQL, kịch bản k6 và `SHA256SUMS.txt`.
+Có thể kiểm tra trực tiếp [40 dòng kết quả](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_comparison.csv) từ repo. Việc chạy lại đủ bốn bản cần thêm các JAR đối chứng hoặc mốc nguồn tương ứng, đặc biệt là V3 chỉ lưu nội bộ.
+
+1. Theo [hướng dẫn đóng gói](../../kaggle/script/README.md), chuẩn bị bốn JAR V1–V4 cùng SQL, k6, `builds.json` và `SHA256SUMS.txt`. Notebook bổ sung B4-D và B7-W sau B0–B7 cho từng JAR. Hai bài mới đều reset D0 trước khi nạp tài khoản riêng.
 2. Đính kèm dataset vào notebook Kaggle CPU và chạy tuần tự [các ô trong notebook](../../kaggle/script/byteme_kaggle_benchmark.ipynb).
-3. Lưu manifest, JSON tổng hợp, CSV, biểu đồ và log của cả hai pha cùng nhau. Ghi ngày đo và đối chiếu SHA-256 trước khi tổng hợp báo cáo.
+3. Lưu manifest, JSON tổng hợp, CSV, biểu đồ và log của cả bốn bản cùng nhau. So sánh V2 với V4 để đánh giá cache và V3 với V4 để đánh giá việc khôi phục giỏ hàng. Ghi ngày đo và đối chiếu SHA-256 trước khi tổng hợp báo cáo.

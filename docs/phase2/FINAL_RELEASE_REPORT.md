@@ -1,8 +1,28 @@
 # Báo cáo hoàn thiện phát hành cuối: ByteMe Phase 2
 
 - **Dự án:** ByteMe Restaurant Ordering Backend
-- **Nhánh làm việc:** `TungBeng` (trên nền baseline Pha 1 `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
-- **Trạng thái phát hành:** Hoàn tất đợt sửa có mục tiêu tại commit `c3f7ec2` cho quản trị món ăn, bảo mật đăng ký, ánh xạ ngoại lệ DB và sửa rollback `U2` (`123/123` Maven tests, `211/211` Docker Compose E2E; bản đóng gói tại mốc `c3f7ec2` có SHA-256 `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`), tiếp nối bởi đợt tinh chỉnh clean code và biên tập tài liệu hiện hành. Phần đo tải dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
+- **Nhánh làm việc:** `newVi` (trên nền baseline Pha 1 `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
+- **Bản nộp V4** giữ cache Caffeine và luồng giỏ hàng V2. Mã nguồn nộp nằm trên nhánh `newVi`. Các kết quả đối chứng bao gồm V1–V4.
+
+## Kết luận nghiệm thu V4 ngày 14/12/2026
+
+| Phạm vi | Bằng chứng |
+|---|---|
+| Kiến trúc | 18 API, Flyway V1–V2, kiểm soát đồng thời và [cache thực đơn](adr/ADR-005-menu-cache.md). Nhóm đã [rút thử nghiệm giỏ hàng](adr/ADR-006-cart-transaction.md). |
+| Kiểm thử cục bộ | 126/126 Maven và 211/211 kiểm tra API với MySQL 9.4 thay phần khởi tạo Docker. [Chi tiết môi trường](PHASE2_TEST_REPORT.md). |
+| Đọc thực đơn | V4 so với V2 tăng 86,9% RPS cho B1 và 62,9% cho B2. |
+| Toàn vẹn dữ liệu | B4 ghi đủ lượng thêm, B6 khớp 275/275 suất, B7-W hủy đủ 3.156 đơn và hoàn kho đúng. |
+| Ngưỡng k6 | Đạt 6/9. B0, B4 và B7 còn vượt ngưỡng độ trễ. B6 không đặt ngưỡng. |
+
+[Phiên đối chứng chính thức](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) gồm 91 tệp đầu ra gốc. Theo [manifest](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_environment_manifest.json), JAR V4 có SHA-256 `9f46b5c43d4faa37e0823c3b79c2ee7a010b5281edea2058acc455d76f780f0a`. JAR được dựng từ thay đổi chưa commit trên nền `5144de1`. Mã này là mốc V2, không định danh đầy đủ V4.
+
+**Giới hạn của bản nộp.** Cache nằm trong một JVM. B4 còn tranh chấp khi nhiều yêu cầu dùng chung tài khoản. B7 có P99 2.603,80 ms. B0 có P95 11.156,70 ms. Cần bổ sung số liệu tài nguyên và độ trễ theo API trước khi thay đổi cấu hình. Biến động thời gian khởi động của V4 được ghi riêng trong [phân tích đối chứng](PHASE1_VS_PHASE2_COMPARISON.md).
+
+## Các mốc trước V4
+
+Các mục 1–3 dưới đây giữ bằng chứng nghiệm thu trên nhánh `TungBeng` và kết quả local, Kaggle ngày 09/12.
+
+- **Trạng thái của đợt trước:** Hoàn tất đợt sửa có mục tiêu tại commit `c3f7ec2` cho quản trị món ăn, bảo mật đăng ký, ánh xạ ngoại lệ DB và sửa rollback `U2` (`123/123` Maven tests, `211/211` Docker Compose E2E; bản đóng gói tại mốc `c3f7ec2` có SHA-256 `64942E26230A88CA046AB72A88A23048D522C717B3FD9726F2EAEC948F5A4661`), tiếp nối bởi đợt tinh chỉnh clean code và biên tập tài liệu hiện hành. Phần đo tải dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
 
 ---
 
@@ -79,11 +99,12 @@ Trên máy Windows + `byteme-bench-mysql`, Pha 2 đạt thông lượng cao hơn
 ### Tệp thuộc phạm vi cập nhật
 - **Mã nguồn & cấu hình Pha 2:** `pom.xml`, `README.md`, `src/main/java/org/example/**`, `src/main/resources/{application.yml,static/openapi.yaml,db/migration/*}`, `src/test/java/org/example/**`.
 - **Script hỗ trợ:** `scripts/prepare-kaggle-dataset.py`, `scripts/measure_n_plus_one.py`, `scripts/run-benchmarks.py`, `scripts/test-endpoints.py`.
+- **Bản nộp V4** gồm mã cache, kiểm thử, tài liệu, kịch bản và [kết quả V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md). Chỉ kết quả đo của V3 được đưa vào phạm vi đối chứng công khai.
 - **Kịch bản và dữ liệu Kaggle ngày 09/12/2026** nằm trong `kaggle/script/` và `kaggle/results/phase2-final-kaggle/`.
 - **Tài liệu kỹ thuật Pha 2:** `docs/phase2/README.md`, `docs/phase2/adr/*`, `docs/phase2/migrations/U2__phase2_rollback_manual.sql`, `docs/phase2/benchmarks-local/*`, và các báo cáo tổng kết trong `docs/phase2/`.
 
 ### Tệp không đưa vào commit
-- Thư mục `.local/`, `kaggle/dataset/`, `target/`, `.venv/`, tệp `*.jar`, `*.pem` và `__pycache__/`.
+- Thư mục `.local/`, `kaggle/dataset/`, `kaggle/dataset-v3/`, `kaggle/dataset-v4/`, ZIP dataset, `target/`, `.venv/`, tệp `*.jar`, `*.pem` và `__pycache__/`.
 
 ### Lệnh kiểm tra trước khi commit
 ```sh

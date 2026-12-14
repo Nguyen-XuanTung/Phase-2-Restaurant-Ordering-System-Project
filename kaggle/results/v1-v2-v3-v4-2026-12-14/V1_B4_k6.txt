@@ -1,0 +1,22 @@
+
+     ✓ POST /api/cart/items status is 200
+     ✓ GET /api/cart status is 200
+
+     checks.........................: 100.00% 26181 out of 26181
+     data_received..................: 104 MB  1.7 MB/s
+     data_sent......................: 18 MB   292 kB/s
+     http_req_blocked...............: avg=53.75µs  min=2.38µs  med=7.29µs   max=54.15ms  p(90)=10.94µs  p(95)=17.67µs  p(99)=467.03µs
+     http_req_connecting............: avg=26.1µs   min=0s      med=0s       max=54.05ms  p(90)=0s       p(95)=0s       p(99)=186.91µs
+   ✓ http_req_duration..............: avg=53.48ms  min=3.66ms  med=49ms     max=290.61ms p(90)=104.1ms  p(95)=124.23ms p(99)=161.66ms
+       { expected_response:true }...: avg=53.48ms  min=3.66ms  med=49ms     max=290.61ms p(90)=104.1ms  p(95)=124.23ms p(99)=161.66ms
+   ✓ http_req_failed................: 0.00%   0 out of 26184
+     http_req_receiving.............: avg=568.35µs min=18.6µs  med=90.22µs  max=66.21ms  p(90)=966.79µs p(95)=2.18ms   p(99)=9.2ms   
+     http_req_sending...............: avg=179.08µs min=7.09µs  med=24.54µs  max=40.47ms  p(90)=109.14µs p(95)=390.09µs p(99)=3.69ms  
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=52.73ms  min=3.55ms  med=48.29ms  max=290ms    p(90)=103.08ms p(95)=123.11ms p(99)=159.63ms
+     http_reqs......................: 26184   434.006095/s
+     iteration_duration.............: avg=106.47ms min=54.29ms med=101.93ms max=341.87ms p(90)=158.79ms p(95)=179.65ms p(99)=219.03ms
+     iterations.....................: 26181   433.95637/s
+     vus............................: 4       min=2              max=99 
+     vus_max........................: 100     min=100            max=100
+

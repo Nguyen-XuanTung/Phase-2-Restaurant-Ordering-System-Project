@@ -2,10 +2,65 @@
 
 **Tài liệu đối chứng hiệu năng và tính đúng đắn dựa trên bằng chứng đo đạc thực tế**
 
+## Đối chứng chính thức trên nhánh `newVi` · 14/12/2026
+
+[Phiên Kaggle V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) gồm 40 lượt đo trong một phiên CPU. **V1 → V4** đánh giá cả Pha 2. **V2 → V4** so sánh hai bản có cùng cách xử lý giỏ với thay đổi chính là cache. **V3 → V4** đánh giá việc rút phương án ghi và đọc giỏ của V3. Mỗi bài chỉ có một lượt trên mỗi bản. Dấu của phần trăm biểu thị chiều thay đổi. RPS tăng và độ trễ giảm là hai mục tiêu riêng.
+
+### Pha 1 → bản nộp Pha 2
+
+| Bài | RPS V1 | RPS V4 | Δ RPS | P95 V1 (ms) | P95 V4 (ms) | Δ P95 | P99 V4 (ms) | Ngưỡng V4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| B0 | 95.47 | 81.93 | -14.2% | 8903.62 | 11156.70 | +25.3% | 15571.23 | Chưa đạt |
+| B1 | 1021.16 | 1681.27 | +64.6% | 182.76 | 90.77 | -50.3% | 145.04 | Đạt |
+| B2 | 1100.88 | 1743.75 | +58.4% | 100.50 | 11.38 | -88.7% | 24.25 | Đạt |
+| B3 | 20.38 | 18.85 | -7.5% | 623.63 | 673.19 | +7.9% | 715.10 | Đạt |
+| B4 | 434.01 | 159.55 | -63.2% | 124.24 | 740.41 | +496.0% | 901.83 | Chưa đạt |
+| B5 | 470.88 | 468.92 | -0.4% | 121.60 | 123.49 | +1.5% | 170.73 | Đạt |
+| B6 | 133.80 | 88.40 | -33.9% | 48.02 | 125.32 | +161.0% | 159.45 | Đối soát riêng |
+| B7 | 338.38 | 385.11 | +13.8% | 588.66 | 925.49 | +57.2% | 2603.80 | Chưa đạt |
+| B4-D | 430.60 | 391.88 | -9.0% | 120.84 | 146.80 | +21.5% | 195.86 | Đạt |
+| B7-W | 711.35 | 759.20 | +6.7% | 235.66 | 353.72 | +50.1% | 637.71 | Đạt |
+
+Tính phần trăm từ [JSON chưa làm tròn](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_benchmark_summary.json). Các bảng của phiên này dùng dấu chấm thập phân như [CSV](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_comparison.csv).
+
+![So sánh thông lượng và P95 trên 10 bài](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_rps_p95_comparison.png)
+
+### Đọc kết quả cùng tính đúng đắn
+
+| Phép kiểm tra | V1 | V4 | Diễn giải |
+|---|---|---|---|
+| B4 · Giỏ chung | 13.132 lần thêm được xác nhận, tổng tăng 10.182 | 4.802 lần xác nhận, tổng tăng 4.802 | V1 thiếu 2.950 đơn vị dù HTTP thành công. V4 tuần tự hóa ghi theo tài khoản, giảm thông lượng. |
+| B4-D · Giỏ riêng | 12.963/12.963 | 11.762/11.762 | Cả hai ghi đủ. Khi mỗi VU có tài khoản riêng, V4 không ghi nhận lượt chờ khóa dòng. |
+| B5 · 5 đơn/trang | 7 SELECT, 12 Questions | 3 SELECT, 8 Questions | Trung bình trên 20 request đo riêng. Phân trang đạt ở cả hai bản. Giảm truy vấn chưa đem lại mức tăng RPS ở B5. |
+| B6 · Đơn mới và HTTP 5xx | 161 đơn, 15 lỗi 5xx | 141 đơn, 0 lỗi 5xx | Số đơn đối soát với DB. RPS bao gồm cả thêm món và đặt đơn. |
+| B6 · Tồn cuối cộng đã bán | 288/275, lệch 4 món | 275/275, khớp cả 5 món | Kiểm tra tồn âm riêng lẻ sẽ bỏ sót sai lệch của V1. |
+| B7-W · Hủy và hoàn kho | 78 đơn chưa hủy, 5 món lệch | 3.156 đơn đã hủy, 0 đơn chưa hủy, 0 món lệch | Đối chiếu thêm lỗi từng bước trong [k6 V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/V4_B7-W_summary.json). |
+
+![Kết quả truy vấn B5 và checkout B6](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_b5_b6_correctness.png)
+
+### Đóng góp của cache và quyết định rút thay đổi giỏ hàng
+
+| Bài | V2 | V3 | V4 |
+|---|---:|---:|---:|
+| B1 · RPS / P95 ms | 899.34 / 223.99 | 1689.01 / 95.42 | 1681.27 / 90.77 |
+| B2 · RPS / P95 ms | 1070.45 / 108.52 | 1739.70 / 11.51 | 1743.75 / 11.38 |
+| B4-D · RPS / P95 ms | 329.97 / 215.78 | 267.16 / 468.97 | 391.88 / 146.80 |
+| B4-D · Lượt chờ khóa | 0 | 29717 | 0 |
+| B7 · RPS / P99 ms | 354.08 / 2290.79 | 430.39 / 2474.33 | 385.11 / 2603.80 |
+| B7-W · RPS / P95 ms | 659.27 / 334.56 | 716.12 / 397.16 | 759.20 / 353.72 |
+| B7-W · Kiểm tra thất bại / dòng log deadlock | 0 / 0 | 2 / 2 | 0 / 0 |
+
+- **Đọc thực đơn.** Với V2 → V4, B1 tăng 86,9% RPS và giảm 59,5% P95. B2 tăng 62,9% RPS và giảm 89,5% P95. Số SELECT trong hai cửa sổ đo giảm từ 71.998 và 64.247 xuống 4 và 33. Dữ liệu mẫu nhỏ và từ khóa lặp lại nhiều, nên tỷ lệ cache hit có thể khác trên thực đơn lớn.
+- **Ghi giỏ.** V3 giảm số SELECT ở B4-D nhưng chờ khóa nhiều hơn. V4 khôi phục giỏ V2, vẫn dùng cache V3. Ở B7-W, V4 tăng 15,2% RPS so với V2 nhưng P95 tăng 5,7%. [ADR-006](adr/ADR-006-cart-transaction.md) ghi rõ hai phiên thử nghiệm riêng.
+- **Tải hỗn hợp.** Ở B7, V2 → V4 tăng 8,8% RPS và giảm P50 từ 94,47 xuống 47,14 ms. P99 tăng 13,7%, vượt ngưỡng 2.500 ms. Tổng thời gian chờ khóa tăng từ 433.149 lên 860.738 ms. Đây là tổng thời gian chờ cộng dồn trên MySQL. B7-W thay đổi cả cách cấp tài khoản và thành phần tải nên không thể tách riêng tác động của đăng nhập từ hai bài này.
+- **Giới hạn.** Cả bốn bản đều trượt B0. V4 khởi động mất 332,318 giây trước khi đo, dài hơn V2 (17,341 giây). Chưa đủ dữ liệu để quy độ trễ cho BCrypt, CPU, I/O hay cache. Cần đo từng endpoint và lặp lại với thứ tự phiên bản luân phiên để xác nhận.
+
+## Phụ lục · Số liệu lịch sử
+
 > [!IMPORTANT]
 > **Phân tách rạch ròi trạng thái thực thi theo môi trường:**
 > - **Môi trường Cục bộ (Local Windows + MySQL 8.4 Docker `byteme-bench-mysql` + k6 v0.56.0):** **ĐÃ HOÀN TẤT (`DONE`)** cho cả Pha 1 và Pha 2.
-> - **Kaggle CPU** dùng số liệu từ [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md). Cả hai pha chạy trên cùng máy Intel Xeon. [Baseline lịch sử Pha 1](../../kaggle/results/phase1-baseline/README.md) được lưu riêng. Các mục 1–4 dưới đây mô tả phép đo local.
+> - **Kaggle CPU trong mục 5** dùng số liệu từ [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md). Cả hai pha chạy trên cùng máy Intel Xeon. [Baseline lịch sử Pha 1](../../kaggle/results/phase1-baseline/README.md) được lưu riêng. Các mục 1–4 dưới đây mô tả phép đo local.
 
 ---
 
@@ -76,7 +131,7 @@ Kiểm toán tồn kho chi tiết trên 5 món mục tiêu sau đợt B6 Conserv
 ### 4.1. Độ trễ `B4` Cart (`P95: 18.29ms -> 133.51ms`) và Tỷ lệ lỗi `2.78%`
 Đây là sự đánh đổi quan trọng và minh bạch nhất của Pha 2:
 1. **Vì sao `B4` P95 tăng từ `18.29ms` lên `133.51ms` và RPS giảm từ `766.86` xuống `558.30`?**
-   Trong [`b4_cart.js`](../../kaggle/script/benchmarks/b4_cart.js), kịch bản mở tối đa **100 VUs** nhưng chỉ xoay vòng trên **3 tài khoản khách hàng** (`an`, `binh`, `chi`), tức trung bình ~33 VUs đồng thời đập vào **cùng 1 tài khoản**.
+   Trong [`b4_cart.js`](../../kaggle/script/benchmarks/b4_cart.js), kịch bản mở tối đa **100 VUs** nhưng chỉ xoay vòng trên **3 tài khoản khách hàng** (`an`, `binh`, `chi`), tức trung bình ~33 VUs cùng thao tác trên **một tài khoản**.
    - Ở Pha 1, `CartService.addToCart` không khóa bản ghi người dùng, chạy song song tự do nên độ trễ thấp (`18.29ms`), nhưng trả giá bằng **lost update nghiêm trọng** (`C10`: 5 luồng `+1` từ `1` chỉ ra `2` thay vì `6`) và nguy cơ đụng khóa duy nhất `uq_carts_user` khi tạo giỏ lần đầu.
    - Ở Pha 2, `OD-03` sử dụng `UserRepository.lockIdForUpdate(userId)` khóa dòng `users` làm SQL đầu tiên trong giao dịch ghi giỏ hàng. Khi ~33 VUs cùng sửa giỏ của một tài khoản cùng lúc, các request phải **xếp hàng tuần tự** trên khóa dòng `users` đó, làm P95 tăng lên `133.51ms` (vẫn nằm dưới ngưỡng `p(95) < 300ms` của `b4_cart.js`).
    - Lưu ý: Trên thực tế sản phẩm với hàng trăm khách hàng khác nhau (`userId` phân tán), các giao dịch khóa trên các dòng `users` khác nhau nên **không tranh chấp chéo lẫn nhau**.

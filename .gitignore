@@ -18,4 +18,10 @@ Thumbs.db
 
 # Dataset Kaggle: tạo theo kaggle/script/README.md (bước 0), không commit
 kaggle/dataset/
+kaggle/dataset-v3/
+kaggle/byteme-v1-v2-v3.zip
+kaggle/dataset-v4/
+kaggle/byteme-v1-v2-v3-v4.zip
+!kaggle/results/v1-v2-v3-2026-12-14/server_V[123].log
 __pycache__/
+!kaggle/results/v1-v2-v3-v4-2026-12-14/server_V[1234].log

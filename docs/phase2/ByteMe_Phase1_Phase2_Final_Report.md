@@ -1,16 +1,19 @@
 # Báo cáo tổng hợp đồ án: Hệ thống đặt đồ ăn ByteMe (Pha 1 & Pha 2)
 
 - **Tên đề tài:** Thiết kế, Xây dựng và Tối ưu hóa Độ tin cậy Đồng thời cho Backend Hệ thống Đặt đồ ăn Một Nhà hàng (`ByteMe`)
-- **Nền tảng công nghệ:** Java 21 LTS, Spring Boot 3.5.16, MySQL 8.4 (InnoDB), Spring Data JPA / Hibernate 6, Flyway, Spring Security (JWT RS256)
-- **Nhánh phát triển:** `TungBeng` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
-Báo cáo kiểm thử ghi nhận 123/123 Maven tests, 211/211 kiểm tra API trên Docker Compose và 7/7 kiểm tra `test_reset_database.py`. Mục 7.2 giữ số liệu cục bộ ở mốc `155f971`. Mục 7.3 dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
+- **Nền tảng công nghệ:** Java 21 LTS, Spring Boot 3.5.16, MySQL 8.4 (InnoDB), Spring Data JPA / Hibernate 6, Flyway, Spring Security (JWT RS256), Caffeine
+- **Nhánh nộp bài:** `newVi` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
+
+**Kết quả chính ở mục 7.4.** Trên [Kaggle V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md), V4 bảo toàn tồn kho, ghi đủ các lần thêm món và giảm P95 tìm kiếm từ 100,50 xuống 11,38 ms so với V1. Khi nhiều người cùng sửa một giỏ, P95 vẫn cao. Nhóm chọn V4 sau khi rút thử nghiệm ghi giỏ V3.
+
+Báo cáo kiểm thử lịch sử ghi nhận 123/123 Maven tests, 211/211 kiểm tra API trên Docker Compose và 7/7 kiểm tra `test_reset_database.py`. Mục 7.2 giữ số liệu cục bộ ở mốc `155f971`. Mục 7.3 dùng [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
 
 ---
 
 ## Mục lục
 - [Chương 1 (Mục A): Tổng quan bài toán, phạm vi Pha 1 & kiến trúc nền tảng](#chương-1-mục-a-tổng-quan-bài-toán-phạm-vi-pha-1--kiến-trúc-nền-tảng)
 - [Chương 2 (Mục B): Kiểm toán thực chứng Pha 1 (Concurrency Forensics & Performance Baseline)](#chương-2-mục-b-kiểm-toán-thực-chứng-pha-1-concurrency-forensics--performance-baseline)
-- [Chương 3 (Mục C): Yêu cầu Pha 2 & các quyết định kiến trúc (ADR-001 đến ADR-004)](#chương-3-mục-c-yêu-cầu-pha-2--các-quyết-định-kiến-trúc-adr-001-đến-adr-004)
+- [Chương 3 (Mục C): Yêu cầu Pha 2 & các quyết định kiến trúc (ADR-001 đến ADR-006)](#chương-3-mục-c-yêu-cầu-pha-2--các-quyết-định-kiến-trúc-adr-001-đến-adr-006)
 - [Chương 4 (Mục D): Kiến trúc hệ thống cải tiến & luồng xử lý giao dịch](#chương-4-mục-d-kiến-trúc-hệ-thống-cải-tiến--luồng-xử-lý-giao-dịch)
 - [Chương 5 (Mục E): Thiết kế cơ sở dữ liệu, Flyway migration & đồ thị khóa (Lock-Order DAG)](#chương-5-mục-e-thiết-kế-cơ-sở-dữ-liệu-flyway-migration--đồ-thị-khóa-lock-order-dag)
 - [Chương 6 (Mục F): Tổng kết triển khai mã nguồn Pha 2](#chương-6-mục-f-tổng-kết-triển-khai-mã-nguồn-pha-2)
@@ -66,9 +69,9 @@ Trước khi thiết kế Pha 2, mã nguồn Pha 1 được đóng băng tại t
 
 ---
 
-## Chương 3 (Mục C): Yêu cầu Pha 2 & các quyết định kiến trúc (ADR-001 đến ADR-004)
+## Chương 3 (Mục C): Yêu cầu Pha 2 & các quyết định kiến trúc (ADR-001 đến ADR-006)
 
-Dựa trên bằng chứng Chương 2, dự án chốt 4 tài liệu Quyết định Kiến trúc (ADR) tại Cổng G0:
+Bốn quyết định đầu tiên xử lý các vấn đề đã ghi nhận ở Chương 2. Nhóm bổ sung ADR-005 và ADR-006 sau khi thực nghiệm với V3 và V4.
 
 | Mã ADR | Quyết định (`OD`) & Nhiệm vụ | Tóm tắt giải pháp được chọn |
 | :--- | :--- | :--- |
@@ -76,6 +79,8 @@ Dựa trên bằng chứng Chương 2, dự án chốt 4 tài liệu Quyết đ�
 | **[`ADR-002`](adr/ADR-002-admin-food-inventory-contract.md)** | `OD-02` (`IMP-06`, `IMP-08`) | Bổ sung `@Version` trên `Food`; trả `version` và header `ETag` trên `GET /api/foods/{id}`, `POST /api/foods`, `PUT /api/foods/{id}` và `DELETE /api/foods/{id}`; cho phép `ADMIN` đọc cả món `INACTIVE` trên `GET /api/foods/{id}`. Mọi yêu cầu `PUT /api/foods/{id}` (kể cả khi chỉ sửa metadata và để trống `stockQuantity`) đều bắt buộc gửi `If-Match` hoặc `expectedVersion` (thiếu trả `428 VERSION_PRECONDITION_REQUIRED`, lệch trả `409 CONCURRENCY_CONFLICT`), đồng thời giữ nguyên tồn kho hiện tại nếu `stockQuantity == null`. |
 | **[`ADR-003`](adr/ADR-003-flyway-migration-and-read-optimization.md)** | `OD-05` (`IMP-01`, `09`, `10`) | Tích hợp **Flyway** (`Phase1BaselineValidator` `BEFORE_BASELINE` guard + `ddl-auto: validate` + `V1` baseline + `V2` cột `version`, 5 `CHECK`, 3 composite index đã kiểm chứng `EXPLAIN`; giữ `schema.sql` tương thích legacy tests; kèm `U2` rollback thủ công khôi phục `fk_orders_user` trước khi xóa `idx_orders_user_status_created`). Tối ưu `GET /api/orders` bằng **Two-Stage Fetching** ($O(1) \le 3$ SQL, tránh `HHH000104`). |
 | **[`ADR-004`](adr/ADR-004-deferred-scope-and-runtime-policy.md)** | `OD-06` (`IMP-13`, `IMP-14`) | Trì hoãn (`DEFERRED`) `Idempotency-Key` (`IMP-13`) và ghi minh bạch giới hạn `EMPTY_CART` trong `openapi.yaml`. Giữ cấu hình mặc định của Spring Boot trong `application.yml` (HikariCP `maximum-pool-size = 10`, Tomcat Max `200`, BCrypt cost `10`), chỉ truyền biến môi trường `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50` trong các phiên chạy benchmark đối chứng. Bổ sung `CorrelationIdFilter`. |
+| [ADR-005](adr/ADR-005-menu-cache.md) | Chấp nhận | Dùng Caffeine cho danh sách và tìm kiếm món. Giao dịch ghi đổi thế hệ cache sau commit. |
+| [ADR-006](adr/ADR-006-cart-transaction.md) | Đã rút | V3 giảm số truy vấn giỏ nhưng làm tăng chờ khóa ở B4-D. V4 dùng lại giỏ hàng V2. |
 
 ---
 
@@ -108,6 +113,10 @@ flowchart TB
         Common["common: GlobalErrors (409/428/500 + CorrelationId) | BusinessException"]
         Controllers --> Services
         Services --> Repos
+        Services -->|Thực đơn công khai| Menu["MenuCache"]
+        Menu --> Caffeine["Caffeine trong JVM"]
+        Menu -->|Nạp khi thiếu| Repos
+        Services -.->|Sau commit| Menu
         Controllers -.-> Common
     end
 
@@ -186,6 +195,39 @@ sequenceDiagram
         Order-->>Actor: 200 OK (giữ nguyên confirmedBy/confirmedAt nếu có)
     end
 ```
+
+---
+
+### 4.4. Đọc thực đơn và cập nhật cache sau giao dịch
+
+`FoodService` dùng giao diện `MenuCache`. Lớp tích hợp `CaffeineMenuCache` quản lý thời hạn và số mục. Danh sách món dùng tối đa 100 khóa trong 30 giây. Tìm kiếm dùng tối đa 500 khóa trong 15 giây. Khóa gồm thế hệ, danh mục và từ khóa đã cắt khoảng trắng hai đầu. Giá và tồn kho lúc tạo đơn được lấy từ CSDL.
+
+```mermaid
+sequenceDiagram
+    participant U as Khách
+    participant S as FoodService
+    participant C as MenuCache
+    participant D as MySQL
+    U->>S: Xem hoặc tìm món
+    S->>C: Tra khóa theo thế hệ hiện tại
+    alt Đã có kết quả
+        C-->>S: Danh sách DTO
+    else Chưa có hoặc hết hạn
+        C->>D: Gọi hàm nạp qua FoodRepository
+        D-->>C: Món đang bán
+        C-->>S: Lưu và trả danh sách DTO
+    end
+    S-->>U: Kết quả
+    Note over S,D: Giao dịch thay đổi món hoặc tồn kho
+    S->>D: Ghi thay đổi
+    alt Commit thành công
+        S->>C: Tăng thế hệ một lần sau commit
+    else Rollback
+        Note over S,C: Giữ nguyên thế hệ
+    end
+```
+
+Khi đã có giao dịch, dịch vụ đọc trực tiếp từ CSDL để dữ liệu chưa commit không đi vào cache chung. Một yêu cầu bắt đầu trước commit có thể nhận dữ liệu cũ, nhưng chỉ lưu vào thế hệ cũ. Nếu một tiến trình khác ghi trực tiếp vào CSDL, JVM hiện tại có thể tiếp tục trả dữ liệu cũ đến khi hết TTL.
 
 ---
 
@@ -270,6 +312,8 @@ Nhờ mọi đường dẫn giao dịch đều đi xuôi chiều trên đồ th�
 
 ## Chương 6 (Mục F): Tổng kết triển khai mã nguồn Pha 2
 
+Bản nộp bổ sung [MenuCache](../../src/main/java/org/example/service/MenuCache.java) và [CaffeineMenuCache](../../src/main/java/org/example/platform/cache/CaffeineMenuCache.java) trên nền V2. Giao diện HTTP, migration và giao dịch Cart của V2 giữ nguyên. Xem [báo cáo triển khai](PHASE2_IMPLEMENTATION_REPORT.md).
+
 | Nhóm thành phần | Tệp mã nguồn / Cấu hình | Vai trò cụ thể trong Pha 2 |
 | :--- | :--- | :--- |
 | **Entities & DTOs** | `Food.java`, `Order.java`, `CartItem.java`, `FoodDto.java`, `FoodRequest.java`, `OrderDto.java` | Bổ sung `@Version Long version`; mở rộng `FoodDto` (`version`) và `FoodRequest` (`expectedVersion`) kèm constructor tương thích ngược; thêm `OrderDto.withTransition(...)` tái sử dụng `fromEntity` |
@@ -283,7 +327,7 @@ Nhờ mọi đường dẫn giao dịch đều đi xuôi chiều trên đồ th�
 
 ## Chương 7 (Mục G): Kiểm chứng chất lượng và đối chiếu hiệu năng Pha 1 và Pha 2
 
-### 7.1. Kết quả kiểm thử tự động (sau toàn bộ chỉnh sửa Pha 2)
+### 7.1. Kết quả kiểm thử tự động trước V4 trên Docker
 1. **Maven Test Suite (`.\mvnw.cmd -B test`):** **123 tests run, 0 failures, 0 errors, 0 skipped** trên 14 lớp test:
    - `ArchitectureTest`: **5/5** (ranh giới phân tầng ArchUnit)
    - `DatabaseDesignTests`: **10/10** | `DatabaseMigrationAndQueryTests`: **7/7** (bao gồm `Phase1BaselineValidator` từ chối DB lạ/bẩn và kiểm chứng rollback `U2` rồi migrate lại `V2`)
@@ -333,12 +377,36 @@ Mã 99 cho biết có ngưỡng bị vượt. Pha 2 vượt ngưỡng độ tr�
 
 ---
 
+### 7.4. Đánh giá bản nộp trên Kaggle CPU ngày 14/12/2026
+
+Nhóm chạy V1, V2, V3 rồi V4 trên cùng máy Intel Xeon 4 vCPU với Java 21, MySQL 8.0.46 và k6 v0.56.0. Mỗi cấu hình được đo một lần. [Manifest](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_environment_manifest.json) xác định từng JAR bằng SHA-256. Kết quả dưới đây chỉ dùng [phiên 40 lượt đo](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md).
+
+| Thuộc tính cần cải thiện | Biện pháp | Kết quả V1 → V4 |
+|---|---|---|
+| Tính đúng đắn khi ghi giỏ | Khóa theo tài khoản trước khi cập nhật | B4 giảm số lượng thiếu từ 2.950 xuống 0. P95 tăng từ 124,24 lên 740,41 ms. |
+| Bảo toàn tồn kho | Trừ kho có điều kiện, sắp xếp khóa và hoàn kho theo chuyển trạng thái | B6 từ 288/275 xuống đúng 275/275 suất. B7-W từ 78 đơn chưa hủy xuống 0. |
+| Hiệu quả đọc đơn | Lấy ID trước rồi nạp chi tiết cả trang | B5 giảm từ 7 xuống 3 SELECT/request, cả hai bản đều phân trang đúng. |
+| Tốc độ đọc thực đơn | Cache danh sách theo danh mục | B1 tăng từ 1.021,16 lên 1.681,27 RPS, P95 giảm từ 182,76 xuống 90,77 ms. |
+| Tốc độ tìm kiếm | Cache từ khóa và danh mục | B2 tăng từ 1.100,88 lên 1.743,75 RPS, P95 giảm từ 100,50 xuống 11,38 ms. |
+
+![Thông lượng và P95 của bốn bản](../../kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_rps_p95_comparison.png)
+
+**Tách riêng cải tiến cuối.** V2 đã có kiểm soát đồng thời và truy vấn đơn hai bước. Khi thêm cache vào nền này, V4 tăng 86,9% RPS ở B1 và 62,9% ở B2 so với V2. Trong B7, P50 giảm từ 94,47 xuống 47,14 ms, còn P99 tăng từ 2.290,79 lên 2.603,80 ms. Vì vậy, cải thiện thời gian phản hồi thông thường chưa bảo đảm các yêu cầu chậm nhất cũng nhanh hơn.
+
+**Đánh giá phương án đã rút.** V3 thêm truy vấn chuyên biệt và upsert cho giỏ. So với V3, V4 tăng số SELECT ở B4-D nhưng giảm từ 29.717 lượt chờ khóa xuống 0. B7-W ghi nhận hai lỗi SQL 1213 khi thêm món ở V3. V4 hoàn thành 3.156 lượt đặt và hủy, không ghi nhận deadlock trong log. Nhóm giữ cơ chế giao dịch giỏ của V2.
+
+**Phạm vi kiểm thử.** V4 đạt 6/9 bài có ngưỡng. B0, B4 và B7 vượt ngưỡng độ trễ. B6 được đối soát riêng theo từng món và số đơn. Trên máy local, V4 đạt 126/126 kiểm thử Maven và 211/211 kiểm tra API khi thay phần khởi tạo Docker bằng MySQL 9.4 cục bộ. Xem [chi tiết kiểm thử](PHASE2_TEST_REPORT.md) và [đủ 10 bài đo](PHASE1_VS_PHASE2_COMPARISON.md).
+
+---
+
 ## Chương 8 (Mục H và I): Kết luận, giới hạn còn lại & lộ trình phát triển
 
 ### 8.1. Kết luận
-Pha 2 giữ kiến trúc phân tầng và 18 endpoint, bổ sung Flyway, kiểm soát đồng thời và truy vết bằng `X-Correlation-Id`. Trong lần đo này, hệ thống bảo toàn tồn kho và giảm số truy vấn đọc đơn. Chi phí là thời gian chờ khóa tăng và thông lượng giỏ hàng giảm. Ưu tiên tiếp theo là đo thời gian giữ khóa khi sửa giỏ và đặt đơn, đồng thời duy trì kiểm tra bảo toàn kho.
+V4 giữ 18 endpoint và kiến trúc phân tầng. Với dữ liệu mẫu, nhóm đã loại bỏ sai lệch giỏ và kho quan sát được ở V1, giảm truy vấn đọc đơn và cải thiện tốc độ đọc thực đơn. Khi nhiều yêu cầu ghi chung một tài khoản, việc bảo vệ dữ liệu làm tăng thời gian chờ. Trong B0, V4 đạt 81,93 RPS so với 95,47 của V1. Kết quả này giới hạn phạm vi kết luận về khả năng chịu tải của hệ thống.
 
 ### 8.2. Giới hạn còn lại & Hướng phát triển tiếp theo
 1. **Triển khai `Idempotency-Key` cho `POST /api/orders` (`IMP-13`):** Cần thiết kế bảng `idempotency_records` (khóa duy nhất `(user_id, idempotency_key)` + payload hash + response snapshot + TTL) để hỗ trợ replay chính xác `201 Created` khi client gặp timeout mạng, thay thế giới hạn `400 EMPTY_CART` hiện tại.
-2. **Tối ưu đọc & Tìm kiếm khi dữ liệu tăng trưởng:** Nếu lưu lượng đọc thực đơn (`GET /api/foods`) hoặc tìm kiếm (`GET /api/foods/search` đang dùng `LOWER(...) LIKE '%keyword%'`) tăng cao ở quy mô lớn, có thể cân nhắc bổ sung tầng cache ứng dụng (Caffeine/Redis với invalidation khi cập nhật món), MySQL Full-Text/ngram hoặc cơ chế read-replica để giảm tải cho node MySQL ghi.
-3. **Tài nguyên xác thực và bảo mật.** B3 Pha 2 đạt khoảng 63 RPS trên máy local và 21.72 RPS trên Kaggle. Cần đo CPU và hàng đợi trước khi quyết định tách dịch vụ xác thực. Theo [báo cáo bảo mật](../security-report.md), cần rà soát CSP, phạm vi truy cập Swagger UI và phiên bản thư viện được phục vụ.
+2. **Mở rộng cache.** Khi triển khai nhiều JVM, cần cơ chế đồng bộ thay đổi dữ liệu giữa các bản sao. Với danh mục lớn, cần đo lại tỷ lệ trúng cache và chi phí tìm kiếm khi từ khóa ít lặp.
+3. **Tài nguyên xác thực và bảo mật.** B3 Pha 2 đạt khoảng 63 RPS trên máy local và 21.72 RPS trên Kaggle ngày 09/12. B3 của V4 đạt 18,85 RPS ngày 14/12. Cần đo CPU và hàng đợi trước khi quyết định tách dịch vụ xác thực. Theo [báo cáo bảo mật](../security-report.md), cần rà soát CSP, phạm vi truy cập Swagger UI và phiên bản thư viện được phục vụ.
+
+4. **Giới hạn phép đo.** V4 mất 332,318 giây để khởi động trước B0. Chưa thu được CPU, thời gian chờ luồng hoặc phân vị từng API. Cần chạy lặp và đổi thứ tự các JAR trước khi quy nguyên nhân cho một thành phần cụ thể.

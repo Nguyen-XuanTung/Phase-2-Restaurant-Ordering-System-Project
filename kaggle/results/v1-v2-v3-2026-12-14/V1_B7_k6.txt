@@ -1,0 +1,30 @@
+
+     ✓ GET /api/foods/search status 200
+     ✓ GET /api/foods status 200
+     ✓ GET /api/orders status 200
+     ✓ GET /api/cart status 200
+     ✗ POST /api/cart/items status 200
+      ↳  99% — ✓ 1619 / ✗ 1
+     ✓ POST /api/auth/token status 200
+
+     checks.........................: 99.99% 32296 out of 32297
+     data_received..................: 84 MB  930 kB/s
+     data_sent......................: 6.9 MB 77 kB/s
+     http_req_blocked...............: avg=590.13µs min=2.54µs  med=5.41µs  max=592.16ms p(90)=9.88µs   p(95)=13.68µs  p(99)=2.65ms  
+     http_req_connecting............: avg=355.24µs min=0s      med=0s      max=496.42ms p(90)=0s       p(95)=0s       p(99)=331.48µs
+   ✗ http_req_duration..............: avg=195.58ms min=2.15ms  med=89.31ms max=5.21s    p(90)=326.74ms p(95)=577.76ms p(99)=2.7s    
+       { expected_response:true }...: avg=195.59ms min=2.15ms  med=89.31ms max=5.21s    p(90)=326.75ms p(95)=577.78ms p(99)=2.7s    
+   ✓ http_req_failed................: 0.00%  1 out of 32300
+     http_req_receiving.............: avg=3.43ms   min=18.63µs med=47µs    max=933.87ms p(90)=437.05µs p(95)=3.26ms   p(99)=111.37ms
+     http_req_sending...............: avg=1.69ms   min=5.56µs  med=14.86µs max=520.41ms p(90)=53.05µs  p(95)=268µs    p(99)=55.42ms 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s      max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=190.46ms min=2.02ms  med=87.49ms max=5.06s    p(90)=311.7ms  p(95)=530.41ms p(99)=2.68s   
+     http_reqs......................: 32300  357.688876/s
+     iteration_duration.............: avg=268.27ms min=52.66ms med=154.4ms max=5.27s    p(90)=438.5ms  p(95)=693.28ms p(99)=2.8s    
+     iterations.....................: 32297  357.655654/s
+     vus............................: 6      min=3              max=198
+     vus_max........................: 200    min=200            max=200
+
+
+--- STDERR ---
+time="2026-12-13T20:15:46Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

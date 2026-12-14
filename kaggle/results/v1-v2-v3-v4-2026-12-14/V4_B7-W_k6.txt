@@ -1,0 +1,27 @@
+
+     ✓ menu
+     ✓ search
+     ✓ orders
+     ✓ cart
+     ✓ add
+     ✓ checkout
+     ✓ refund
+
+   ✓ checks.........................: 100.00% 68362 out of 68362
+     data_received..................: 180 MB  2.0 MB/s
+     data_sent......................: 19 MB   213 kB/s
+     http_req_blocked...............: avg=73.88µs  min=2.03µs   med=7.59µs  max=54.33ms  p(90)=11.92µs  p(95)=20.21µs  p(99)=914.47µs
+     http_req_connecting............: avg=33.26µs  min=0s       med=0s      max=46.76ms  p(90)=0s       p(95)=0s       p(99)=179.95µs
+   ✓ http_req_duration..............: avg=74.12ms  min=561.82µs med=21.29ms max=1.04s    p(90)=215.95ms p(95)=353.72ms p(99)=637.71ms
+       { expected_response:true }...: avg=74.12ms  min=561.82µs med=21.29ms max=1.04s    p(90)=215.95ms p(95)=353.72ms p(99)=637.71ms
+   ✓ http_req_failed................: 0.00%   0 out of 68362
+     http_req_receiving.............: avg=627.41µs min=19.86µs  med=74.3µs  max=137.01ms p(90)=1.07ms   p(95)=2.69ms   p(99)=10.61ms 
+     http_req_sending...............: avg=857.11µs min=7.48µs   med=22.8µs  max=178.65ms p(90)=963.52µs p(95)=3.71ms   p(99)=19.99ms 
+     http_req_tls_handshaking.......: avg=0s       min=0s       med=0s      max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=72.64ms  min=406.94µs med=19.55ms max=1.04s    p(90)=213.88ms p(95)=351.97ms p(99)=636.25ms
+     http_reqs......................: 68362   759.204782/s
+     iteration_duration.............: avg=139.23ms min=51.31ms  med=75.18ms max=2.69s    p(90)=209.12ms p(95)=362.29ms p(99)=1.43s   
+     iterations.....................: 62050   689.105888/s
+     vus............................: 2       min=2              max=199
+     vus_max........................: 200     min=200            max=200
+

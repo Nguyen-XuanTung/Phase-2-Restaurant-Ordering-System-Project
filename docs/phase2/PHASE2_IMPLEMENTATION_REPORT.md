@@ -1,9 +1,10 @@
 # Báo cáo triển khai kỹ thuật Pha 2: Hệ thống đặt đồ ăn ByteMe
 
 - **Dự án:** ByteMe: Restaurant Ordering Backend
-- **Nhánh làm việc:** `TungBeng` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
-- **Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4 (InnoDB `REPEATABLE READ`), Spring Data JPA / Hibernate 6, Flyway
-Báo cáo ghi nhận kết quả triển khai, kiểm thử cục bộ và [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md).
+- **Nhánh làm việc:** `newVi` (dựa trên baseline Pha 1 commit `510f6415b6af535ceec77213f0b0c7d5082123f7`, tag `p1-frozen-for-phase2`)
+- **Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4 (InnoDB `REPEATABLE READ`), Spring Data JPA / Hibernate 6, Flyway, Caffeine
+
+**Bản nộp V4.** Mục 1–7 mô tả nền tảng Pha 2, kiểm thử local và [đối chứng ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/README.md). Mục 8 ghi rõ phần bổ sung trên V2, phạm vi đã rút và [đối chứng V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md).
 
 ---
 
@@ -183,7 +184,7 @@ Nếu dùng trực tiếp `LEFT JOIN FETCH o.items` chung với `Pageable`, Hibe
 
 ## 7. Đánh giá chính sách runtime (`IMP-14`) & phạm vi trì hoãn (`IMP-13`)
 
-### 7.1. Cấu hình và bằng chứng cho IMP-14
+### 7.1. Cấu hình và bằng chứng cho IMP-14 trước V4
 
 Theo [ADR-004](adr/ADR-004-deferred-scope-and-runtime-policy.md), ứng dụng giữ HikariCP tối đa 10 kết nối, Tomcat tối đa 200 luồng, `open-in-view=false` và BCrypt cost 10. Benchmark local ở mốc `155f971` và [lần đo Kaggle ngày 09/12/2026](../../kaggle/results/phase2-final-kaggle/kaggle_environment_manifest.json) đều đặt `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`.
 
@@ -193,3 +194,32 @@ Giữ quyết định cấu hình hiện tại. Dữ liệu Kaggle chưa có chu
 
 ### 7.2. Trạng thái `IMP-13` (`Idempotency-Key` ở trạng thái `DEFERRED`) và giới hạn còn lại
 Hạng mục `Idempotency-Key` cho `POST /api/orders` (`OD-06`) tiếp tục giữ trạng thái trì hoãn (`DEFERRED`) ngoài phạm vi Pha 2. Cơ chế `OD-03` (Lock Anchor `users`) xử lý double checkout đồng thời (`C02`: 1 đơn `201`, các request còn lại `400 EMPTY_CART`), và `400 EMPTY_CART` khi retry sau timeout (`C09`) tránh tạo đơn thứ hai khi giỏ rỗng; tuy nhiên đây không phải cơ chế idempotent replay thực sự vì client không nhận lại `OrderDto` của đơn đã tạo và có thể tạo đơn mới nếu thêm lại món trước khi retry. Giới hạn rate limiter chỉ lưu trong bộ nhớ trên một node và chưa hỗ trợ proxy `X-Forwarded-For`.
+
+## 8. Triển khai bản nộp V4
+
+### 8.1. Phạm vi mã nguồn
+
+| Thành phần | Vai trò trong V4 |
+|---|---|
+| [pom.xml](../../pom.xml) | Bổ sung `com.github.ben-manes.caffeine:caffeine`. |
+| [MenuCache](../../src/main/java/org/example/service/MenuCache.java) | Giao diện cho phép đọc qua hàm nạp và yêu cầu vô hiệu hóa sau commit. Tầng nghiệp vụ không phụ thuộc API Caffeine. |
+| [CaffeineMenuCache](../../src/main/java/org/example/platform/cache/CaffeineMenuCache.java) | Cài đặt hai cache, gộp các lần nạp cùng khóa, quản lý thế hệ và ghi số hit/miss lúc tắt JVM. |
+| [FoodService](../../src/main/java/org/example/service/FoodService.java) | Dùng cache cho `getActiveFoods` và `searchFoods`. Đăng ký đổi thế hệ khi ghi món, trừ kho hoặc hoàn kho thành công. |
+| [CartService](../../src/main/java/org/example/service/CartService.java) và [CartRepository](../../src/main/java/org/example/repository/CartRepository.java) | Khôi phục mã V2 tại `5144de1`. Giữ khóa người dùng, kiểm tra tràn số và cùng giao dịch khi đặt đơn. |
+
+### 8.2. Từ lần đọc đến khi dữ liệu thay đổi
+
+1. Dịch vụ kiểm tra từ khóa trước khi tra cache. Khóa gồm thế hệ hiện hành, ID danh mục có thể rỗng và từ khóa sau `trim()`. Danh sách không có từ khóa dùng cache riêng.
+2. Nếu chưa có giá trị, hàm nạp kiểm tra danh mục, truy vấn các món đang bán và tạo danh sách DTO bất biến. Hai phương thức đọc công khai không tự mở giao dịch trên đường cache hit. Nếu đã có giao dịch, dịch vụ bỏ qua cache chung.
+3. Sau khi ghi thành công, dịch vụ đăng ký callback `afterCommit` một lần cho mỗi giao dịch. Một lần checkout có thể sửa nhiều món. Rollback giữ nguyên thế hệ. Các khóa cũ được loại theo TTL hoặc giới hạn dung lượng.
+4. API chi tiết, kiểm tra quyền quản trị và dữ liệu dùng để tạo đơn vẫn đọc từ MySQL. Lớp cache này độc lập với cơ chế làm mới entity trong persistence context của Hibernate ở mục 3.
+
+| Cấu hình | Giá trị mặc định | Giới hạn |
+|---|---|---|
+| `menu.cache.enabled` | `true` | Đặt `MENU_CACHE_ENABLED=false` để tắt khi khởi động |
+| `menu.cache.menu-ttl` | `30s` | 100 mục |
+| `menu.cache.search-ttl` | `15s` | 500 mục |
+
+### 8.3. Ranh giới thay đổi và bằng chứng
+
+V4 giữ nguyên 18 API, hai migration Flyway và BCrypt cost 10. Ở B1 và B2, RPS tăng lần lượt 86,9% và 62,9% so với V2. Trong B4-D, V3 có 29.717 lượt chờ khóa dòng, V4 có 0. Kết quả V4 vẫn vượt ngưỡng độ trễ B0, B4 và B7. Xem [ADR-005](adr/ADR-005-menu-cache.md), [ADR-006](adr/ADR-006-cart-transaction.md) và [báo cáo kiểm thử](PHASE2_TEST_REPORT.md).

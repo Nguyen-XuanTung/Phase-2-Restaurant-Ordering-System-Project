@@ -1,8 +1,22 @@
 # Checklist nghiệm thu phát hành Pha 2: ByteMe Backend
 
-- **Nhánh:** `TungBeng`
+- **Nhánh:** `newVi`
 - **Mốc đối chứng Pha 1:** Commit `510f6415b6af535ceec77213f0b0c7d5082123f7` (tag `p1-frozen-for-phase2`)
-**Trạng thái:** Đạt toàn bộ hạng mục kiểm tra có mục tiêu, sẵn sàng để người dùng rà soát.
+
+## Nghiệm thu V4 · 14/12/2026
+
+- [x] Giữ [cache thực đơn](adr/ADR-005-menu-cache.md) và khôi phục [giỏ hàng V2](adr/ADR-006-cart-transaction.md).
+- [x] [Kiểm thử local](PHASE2_TEST_REPORT.md) đạt 126/126 ca Maven, 211/211 kiểm tra API với MySQL 9.4 cục bộ.
+- [x] Đối chiếu 19 mã băm đầu vào và 91 tệp đầu ra của [phiên V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md).
+- [x] B4 và B4-D ghi đủ số lượng, B6 bảo toàn 275 suất, B7-W hoàn kho đủ sau 3.156 đơn hủy.
+- [x] B1, B2, B3, B5, B4-D và B7-W đạt ngưỡng. B6 đánh giá riêng bằng số đơn và lượng tồn.
+- [ ] B0 và B4 còn vượt P95 và P99. B7 vượt P99 khoảng 104 ms.
+- [ ] Chưa chạy lại bộ V4 trên Testcontainers và Docker Compose MySQL 8.4. Kết quả Docker bên dưới thuộc phiên trước.
+- [x] [Ghi rõ phạm vi tái lập](../../kaggle/script/README.md). Bản nộp gồm mã V4 và kết quả đối chứng. Việc chạy lại đủ bốn JAR còn cần các đầu vào lịch sử.
+
+## Hồ sơ nghiệm thu lịch sử trên nhánh `TungBeng`
+
+Các mục 1–5 ghi nhận đợt trước V4. Các dấu kiểm chỉ áp dụng cho đúng môi trường và mốc được nêu.
 
 ---
 

@@ -1,0 +1,58 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-14T03:37:16.890Z  INFO 6488 --- [byteme] [           main] org.example.Application                  : Starting Application v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 6488 (/kaggle/input/datasets/giavi2k6/dataset-v4/application-phase2.jar started by root in /kaggle/working)
+2026-12-14T03:37:16.895Z  INFO 6488 --- [byteme] [           main] org.example.Application                  : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T03:37:19.456Z  INFO 6488 --- [byteme] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-14T03:37:19.584Z  INFO 6488 --- [byteme] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 109 ms. Found 5 JPA repository interfaces.
+2026-12-14T03:37:20.764Z  INFO 6488 --- [byteme] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-12-14T03:37:20.835Z  INFO 6488 --- [byteme] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-14T03:37:20.837Z  INFO 6488 --- [byteme] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-14T03:37:20.991Z  INFO 6488 --- [byteme] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-14T03:37:20.995Z  INFO 6488 --- [byteme] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 4013 ms
+2026-12-14T03:37:21.782Z  INFO 6488 --- [byteme] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T03:37:22.148Z  INFO 6488 --- [byteme] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@f1d1463
+2026-12-14T03:37:22.151Z  INFO 6488 --- [byteme] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T03:37:22.229Z  INFO 6488 --- [byteme] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mysql://127.0.0.1:3306/starter?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC (MySQL 8.0)
+2026-12-14T03:37:22.418Z  INFO 6488 --- [byteme] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table `starter`.`flyway_schema_history` does not exist yet
+2026-12-14T03:37:22.425Z  INFO 6488 --- [byteme] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.035s)
+2026-12-14T03:37:22.484Z  INFO 6488 --- [byteme] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table `starter`.`flyway_schema_history` with baseline ...
+2026-12-14T03:37:22.948Z  INFO 6488 --- [byteme] [           main] o.f.core.internal.command.DbBaseline     : Successfully baselined schema with version: 1
+2026-12-14T03:37:23.010Z  INFO 6488 --- [byteme] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema `starter`: 1
+2026-12-14T03:37:23.030Z  INFO 6488 --- [byteme] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `starter` to version "2 - phase2 concurrency and constraints"
+2026-12-14T03:37:25.593Z  INFO 6488 --- [byteme] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema `starter`, now at version v2 (execution time 00:02.505s)
+2026-12-14T03:37:25.746Z  INFO 6488 --- [byteme] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-14T03:37:25.854Z  INFO 6488 --- [byteme] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.53.Final
+2026-12-14T03:37:25.929Z  INFO 6488 --- [byteme] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-14T03:37:26.472Z  INFO 6488 --- [byteme] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-14T03:37:26.633Z  INFO 6488 --- [byteme] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 8.0.46
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-14T03:37:28.526Z  INFO 6488 --- [byteme] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-14T03:37:28.584Z  INFO 6488 --- [byteme] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-14T03:37:29.186Z  INFO 6488 --- [byteme] [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-14T03:37:32.161Z  INFO 6488 --- [byteme] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-14T03:37:33.254Z  INFO 6488 --- [byteme] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2026-12-14T03:37:33.292Z  INFO 6488 --- [byteme] [           main] org.example.Application                  : Started Application in 17.341 seconds (process running for 18.455)
+2026-12-14T03:37:33.437Z  WARN 6488 --- [byteme] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-14T03:37:33.438Z  WARN 6488 --- [byteme] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-14T03:37:35.930Z  INFO 6488 --- [byteme] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-14T03:37:35.932Z  INFO 6488 --- [byteme] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-14T03:37:35.935Z  INFO 6488 --- [byteme] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-14T03:51:17.002Z  INFO 6488 --- [byteme] [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-14T03:51:17.008Z  INFO 6488 --- [byteme] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-14T03:51:17.048Z  INFO 6488 --- [byteme] [ionShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-14T03:51:17.053Z  INFO 6488 --- [byteme] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T03:51:17.070Z  INFO 6488 --- [byteme] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.

@@ -1,0 +1,22 @@
+
+     ✓ GET /api/foods/search status is 200
+     ✓ GET /api/foods/search returns array
+
+     checks.........................: 100.00% 208932 out of 208932
+     data_received..................: 89 MB   1.5 MB/s
+     data_sent......................: 11 MB   187 kB/s
+     http_req_blocked...............: avg=20.56µs  min=2.36µs   med=6.01µs  max=36.79ms  p(90)=8.84µs   p(95)=12.81µs  p(99)=278.22µs
+     http_req_connecting............: avg=9.89µs   min=0s       med=0s      max=36.71ms  p(90)=0s       p(95)=0s       p(99)=173.59µs
+   ✓ http_req_duration..............: avg=3.57ms   min=461.98µs med=2.15ms  max=73.58ms  p(90)=7.54ms   p(95)=11.5ms   p(99)=23.66ms 
+       { expected_response:true }...: avg=3.57ms   min=461.98µs med=2.15ms  max=73.58ms  p(90)=7.54ms   p(95)=11.5ms   p(99)=23.66ms 
+   ✓ http_req_failed................: 0.00%   0 out of 104466
+     http_req_receiving.............: avg=361.64µs min=20.86µs  med=59.68µs max=45.12ms  p(90)=397.49µs p(95)=1.1ms    p(99)=8.48ms  
+     http_req_sending...............: avg=133.81µs min=5.96µs   med=15.6µs  max=31.33ms  p(90)=122.63µs p(95)=233.91µs p(99)=2.94ms  
+     http_req_tls_handshaking.......: avg=0s       min=0s       med=0s      max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=3.08ms   min=286.25µs med=1.94ms  max=73.52ms  p(90)=6.56ms   p(95)=9.51ms   p(99)=17.81ms 
+     http_reqs......................: 104466  1739.699516/s
+     iteration_duration.............: avg=54.79ms  min=50.68ms  med=53.06ms max=135.36ms p(90)=59.85ms  p(95)=64.54ms  p(99)=78.11ms 
+     iterations.....................: 104466  1739.699516/s
+     vus............................: 2       min=2                max=199
+     vus_max........................: 200     min=200              max=200
+

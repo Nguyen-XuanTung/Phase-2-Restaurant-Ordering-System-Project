@@ -1,10 +1,6 @@
 # Chương bổ sung báo cáo học thuật: Giai đoạn 2 (Phase 2 Supplement)
 
-> [!NOTE]
-- **Ghi chú về cấu trúc tài liệu gốc:** Trong kho lưu trữ hiện tại **không tồn tại tệp báo cáo học thuật Pha 1 định dạng `.docx`, `.tex` hoặc `.pdf`**; toàn bộ tài liệu Pha 1 được lưu dưới dạng Markdown gồm [`docs/architecture-single-restaurant.md`](../architecture-single-restaurant.md), [`docs/database-design.md`](../database-design.md), [`docs/Project KTPM.md`](<../Project KTPM.md>), [`docs/security-report.md`](../security-report.md) và [`README.md`](../../README.md).
-> Tài liệu này được biên soạn dưới dạng **chương bổ sung độc lập (Add-on Chapter)** để ghép nối trực tiếp vào cuối báo cáo đồ án Pha 1 mà không chỉnh sửa hay làm sai lệch các tài liệu Pha 1 đã đóng băng.
-
----
+Chương này bổ sung cho [báo cáo tổng hợp](ByteMe_Phase1_Phase2_Final_Report.md) của bản nộp V4 trên nhánh `newVi`. Các mục X.1–X.4 ghi lại bối cảnh, cải tiến và số liệu trước V4. Mục X.5 dùng phiên Kaggle cuối để đánh giá quyết định chọn cache và khôi phục giỏ hàng.
 
 ## Chương X: Nâng cấp độ tin cậy đồng thời, quản trị schema và tối ưu truy vấn (Phase 2)
 
@@ -16,7 +12,7 @@
 4. **Truy vấn N+1 trên `GET /api/orders` (`IMP-09`) & Quản trị Schema (`OD-05`):** Tải danh sách 5 đơn hàng làm phát sinh **16 MySQL `Questions`**; tệp `schema.sql` dùng `CREATE TABLE IF NOT EXISTS` không hỗ trợ nâng cấp schema có phiên bản trên dữ liệu cũ.
 
 ### X.2. Các quyết định kiến trúc cốt lõi (`ADR-001` đến `ADR-004`)
-Để xử lý dứt điểm mà vẫn giữ nguyên 18 endpoint và quy tắc ArchUnit (tầng `..service..` không phụ thuộc `jakarta.persistence`, `org.hibernate` hay `JpaRepository.flush`), Pha 2 áp dụng 4 nhóm giải pháp chính:
+Bốn nhóm giải pháp ban đầu giữ nguyên 18 endpoint và ranh giới phân tầng được kiểm tra bằng ArchUnit.
 
 1. **Cập nhật nguyên tử & Đồng bộ L1 Cache chọn lọc (`ADR-001`):**
    - Bổ sung `@Version` (`BIGINT NOT NULL DEFAULT 0`) cho `Food`, `Order`, `CartItem`.
@@ -51,3 +47,13 @@ Trong lần [đối chứng Kaggle ngày 09/12/2026](../../kaggle/results/phase2
 - **B5** giảm từ 7 xuống 3 SELECT/request. RPS tăng từ 487.34 lên 515.56, P95 giảm từ 118.22 xuống 101.16 ms.
 - **B4** giảm từ 1 request lỗi xuống 0, nhưng P95 tăng từ 102.84 lên 623.75 ms khi tối đa 100 VU dùng chung 3 tài khoản.
 - **B6** giảm từ 22 phản hồi 5xx xuống 0 và từ 186 đơn thành công xuống 156. Tồn cuối cộng số suất đã bán ở Pha 1 là 286, cao hơn tồn đầu 11 suất. Pha 2 khớp đủ 275 suất và ghi nhận 15 phản hồi 400, 1,841 phản hồi 409. Script không phân loại nguyên nhân trong nội dung phản hồi.
+
+### X.5. Phân tích hiệu quả của cache và độ trễ dưới tải hỗn hợp
+
+Trong [phiên V1–V4](../../kaggle/results/v1-v2-v3-v4-2026-12-14/README.md), V2 đã xử lý lỗi mất cập nhật và bảo toàn kho. Hai API công khai vẫn đọc lại cùng dữ liệu. Nhóm áp dụng [cache theo nhu cầu](adr/ADR-005-menu-cache.md) trong JVM, tách danh sách món khỏi tìm kiếm để giới hạn số khóa và thời gian sống độc lập. Sau commit, khóa của thế hệ mới khiến dữ liệu cũ không còn được dùng cho lần đọc mới.
+
+**Lợi ích với tải đọc.** Từ V2 sang V4, B1 giảm từ 71.998 xuống 4 SELECT và B2 giảm từ 64.247 xuống 33 SELECT trên toàn bài. Khi nhiều request tra cùng danh mục hoặc từ khóa, ứng dụng có thể trả lại DTO đã lưu. Mức cải thiện phụ thuộc vào độ lặp của dữ liệu.
+
+**Đánh đổi khi có tải ghi.** B7 tăng từ 354,08 lên 385,11 RPS. P50 giảm 50,1% nhưng P99 tăng 13,7%. Thời gian chờ khóa bình quân mỗi lượt trên MySQL tăng từ 389,52 lên 686,94 ms. Bài này có ba tài khoản dùng chung và khoảng 5% lượt đăng nhập. Để định lượng đóng góp của mỗi yếu tố cần phân vị theo từng API và số liệu tài nguyên.
+
+**Bài học từ V3.** Ít truy vấn hơn chưa chắc giảm chi phí đồng thời. V3 dùng 31.958 SELECT ở B4-D và có 29.717 lượt chờ khóa. V4 dùng 93.838 SELECT và không ghi nhận lượt chờ khóa. Nhóm [khôi phục giỏ V2](adr/ADR-006-cart-transaction.md) sau khi xem đồng thời số lượng ghi thực tế, độ trễ và lỗi giao dịch.

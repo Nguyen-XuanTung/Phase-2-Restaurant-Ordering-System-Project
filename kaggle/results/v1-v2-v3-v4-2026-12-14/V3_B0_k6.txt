@@ -1,0 +1,36 @@
+
+     █ Public Endpoints (Catalog & Search)
+
+       ✓ GET /api/foods status is 200
+       ✓ GET /api/foods/search status is 200
+
+     █ Protected Endpoints (Cart)
+
+       ✓ GET /api/cart status is 200
+
+     █ Auth Token Generation
+
+       ✓ POST /api/auth/token status is 200
+
+     checks.........................: 100.00% 19256 out of 19256
+     data_received..................: 32 MB   174 kB/s
+     data_sent......................: 5.0 MB  28 kB/s
+     group_duration.................: avg=2.71s  min=5.39ms   med=1.54s    max=12.38s p(90)=7.49s   p(95)=8.48s    p(99)=9.99s  
+     http_req_blocked...............: avg=2.56ms min=1.86µs   med=5.67µs   max=1.79s  p(90)=10.97µs p(95)=20.94µs  p(99)=24.86ms
+     http_req_connecting............: avg=2.16ms min=0s       med=0s       max=1.79s  p(90)=0s      p(95)=0s       p(99)=17.14ms
+   ✗ http_req_duration..............: avg=2.02s  min=2.14ms   med=898.14ms max=12.36s p(90)=6.74s   p(95)=8.12s    p(99)=9.67s  
+       { expected_response:true }...: avg=2.02s  min=2.14ms   med=898.14ms max=12.36s p(90)=6.74s   p(95)=8.12s    p(99)=9.67s  
+   ✓ http_req_failed................: 0.00%   0 out of 19257
+     http_req_receiving.............: avg=22ms   min=23.02µs  med=68.86µs  max=3.8s   p(90)=18.61ms p(95)=116.59ms p(99)=590.3ms
+     http_req_sending...............: avg=6.44ms min=6.03µs   med=18.18µs  max=2.78s  p(90)=43.09µs p(95)=138.53µs p(99)=64.7ms 
+     http_req_tls_handshaking.......: avg=0s     min=0s       med=0s       max=0s     p(90)=0s      p(95)=0s       p(99)=0s     
+     http_req_waiting...............: avg=1.99s  min=1.95ms   med=881.45ms max=11.48s p(90)=6.72s   p(95)=8.08s    p(99)=9.52s  
+     http_reqs......................: 19257   106.78297/s
+     iteration_duration.............: avg=8.27s  min=230.51ms med=6.9s     max=23.91s p(90)=16.35s  p(95)=17.66s   p(99)=19.89s 
+     iterations.....................: 4814    26.694356/s
+     vus............................: 28      min=1              max=500
+     vus_max........................: 500     min=500            max=500
+
+
+--- STDERR ---
+time="2026-12-14T03:54:46Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
