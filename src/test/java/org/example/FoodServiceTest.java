@@ -13,12 +13,37 @@ import org.example.entity.Food;
 import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
 import org.example.service.FoodService;
+import org.example.platform.cache.CaffeineMenuCache;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class FoodServiceTest {
     private final FoodRepository foods = mock(FoodRepository.class);
     private final CategoryRepository categories = mock(CategoryRepository.class);
-    private final FoodService service = new FoodService(foods, categories);
+    private final FoodService service = new FoodService(foods, categories,
+            new CaffeineMenuCache(true, Duration.ofSeconds(30), Duration.ofSeconds(15)));
+
+    @Test void menuAndSearchCacheSeparateKeysAndInvalidateOnFoodChanges() {
+        Food item = food(1, 10, "ACTIVE");
+        when(foods.findActive(null)).thenReturn(List.of(item));
+        when(foods.searchActive("phở", null)).thenReturn(List.of(item));
+        when(foods.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
+        when(foods.saveChanges(item)).thenReturn(item);
+        when(categories.existsById(1L)).thenReturn(true);
+        service.getActiveFoods(null);
+        service.getActiveFoods(null);
+        service.searchFoods(" phở ", null);
+        service.searchFoods("phở", null);
+        service.getActiveFoods(1L);
+        verify(foods).findActive(null);
+        verify(foods).findActive(1L);
+        verify(foods).searchActive("phở", null);
+        service.deleteFood(1L);
+        when(foods.findActive(null)).thenReturn(List.of());
+        when(foods.searchActive("phở", null)).thenReturn(List.of());
+        assertTrue(service.getActiveFoods(null).isEmpty());
+        assertTrue(service.searchFoods("phở", null).isEmpty());
+    }
 
     private static FoodRequest request(String name) {
         return request(1L, name);

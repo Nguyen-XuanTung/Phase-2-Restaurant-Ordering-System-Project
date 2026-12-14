@@ -25,11 +25,13 @@ public class FoodService {
 
     private final FoodRepository foodRepository;
     private final CategoryRepository categoryRepository;
+    private final MenuCache menuCache;
 
-    @Transactional(readOnly = true)
     public List<FoodDto> getActiveFoods(Long categoryId) {
-        if (categoryId != null) requireCategory(categoryId);
-        return foodRepository.findActive(categoryId).stream().map(FoodDto::fromEntity).toList();
+        return menuCache.read(categoryId, null, () -> {
+            if (categoryId != null) requireCategory(categoryId);
+            return foodRepository.findActive(categoryId).stream().map(FoodDto::fromEntity).toList();
+        });
     }
 
     @Transactional(readOnly = true)
@@ -46,15 +48,17 @@ public class FoodService {
         return FoodDto.fromEntity(findFood(id));
     }
 
-    @Transactional(readOnly = true)
     public List<FoodDto> searchFoods(String keyword, Long categoryId) {
         if (keyword == null || keyword.trim().isEmpty() || keyword.trim().length() > 100) {
             throw BusinessException.invalid("VALIDATION_ERROR", "Từ khóa phải có từ 1 đến 100 ký tự.");
         }
 
-        if (categoryId != null) requireCategory(categoryId);
-        return foodRepository.searchActive(escapeLike(keyword.trim()), categoryId).stream()
-                .map(FoodDto::fromEntity).toList();
+        String query = keyword.trim();
+        return menuCache.read(categoryId, query, () -> {
+            if (categoryId != null) requireCategory(categoryId);
+            return foodRepository.searchActive(escapeLike(query), categoryId).stream()
+                    .map(FoodDto::fromEntity).toList();
+        });
     }
 
     @Transactional
@@ -75,7 +79,7 @@ public class FoodService {
                 .stockQuantity(request.stockQuantity() != null ? request.stockQuantity() : 0)
                 .status(request.status() != null ? request.status() : ACTIVE)
                 .build();
-        return FoodDto.fromEntity(foodRepository.saveChanges(food));
+        return saveMenuChange(food);
     }
 
     @Transactional
@@ -116,7 +120,7 @@ public class FoodService {
         food.setImageUrl(request.imageUrl());
         if (request.stockQuantity() != null) food.setStockQuantity(request.stockQuantity());
         if (request.status() != null) food.setStatus(request.status());
-        return FoodDto.fromEntity(foodRepository.saveChanges(food));
+        return saveMenuChange(food);
     }
 
     @Transactional
@@ -132,7 +136,13 @@ public class FoodService {
                     "Món ăn đã được cập nhật bởi giao dịch khác, vui lòng tải lại và thử lại.");
         }
         food.setStatus("INACTIVE");
-        return FoodDto.fromEntity(foodRepository.saveChanges(food));
+        return saveMenuChange(food);
+    }
+
+    private FoodDto saveMenuChange(Food food) {
+        FoodDto saved = FoodDto.fromEntity(foodRepository.saveChanges(food));
+        menuCache.invalidateAfterCommit();
+        return saved;
     }
 
 
@@ -155,6 +165,7 @@ public class FoodService {
     public FoodDto reserveStock(long id, int quantity) {
         int updated = foodRepository.decrementStockAtomic(id, quantity);
         if (updated == 1) {
+            menuCache.invalidateAfterCommit();
             return FoodDto.fromEntity(findFood(id));
         }
         Food food = findFoodForUpdate(id);
@@ -168,6 +179,7 @@ public class FoodService {
         if (updated == 0) {
             throw foodNotFound();
         }
+        menuCache.invalidateAfterCommit();
     }
 
     private Food findFood(long id) {
