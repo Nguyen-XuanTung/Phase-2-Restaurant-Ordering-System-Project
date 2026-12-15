@@ -4,7 +4,7 @@
 
 ByteMe cung cấp 18 API đặt món cho một nhà hàng. Phase 2 tập trung vào việc ghi đúng giỏ hàng và tồn kho khi có nhiều người dùng đồng thời, giảm truy vấn lặp và rút ngắn thời gian đọc thực đơn.
 
-[Bảng cải tiến và kết quả](#5-vấn-đề-ở-phase-1--giải-pháp-ở-phase-2--kết-quả) · [Báo cáo đồ án](docs/phase2/ByteMe_Phase1_Phase2_Final_Report.md) · [Kết quả Kaggle V1–V4](kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) · [Đặc tả API](src/main/resources/static/openapi.yaml) · [Hướng dẫn chạy](#9-khởi-chạy-và-kiểm-thử) · [Slide bảo vệ Phase 2](docs/presentation/ByteMe_Phase2_Improvements.pdf)
+[Bảng cải tiến và kết quả](#5-các-vấn-đề-tồn-đọng-trong-phase-1-và-giải-pháp-của-phase-2) · [Báo cáo đồ án](docs/phase2/ByteMe_Phase1_Phase2_Final_Report.md) · [Kết quả Kaggle V1–V4](kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) · [Đặc tả API](src/main/resources/static/openapi.yaml) · [Hướng dẫn chạy](#9-khởi-chạy-và-kiểm-thử) · [Slide bảo vệ Phase 2](docs/presentation/ByteMe_Phase2_Improvements.pdf)
 
 ## 1. Tổng quan
 
@@ -92,33 +92,33 @@ Các số liệu B0–B7, B4-D và B7-W dưới đây so sánh **V1 → V4** tro
 
 | Vấn đề ở Phase 1 | Giải pháp được giữ ở Phase 2 | Kết quả đạt được và chi phí |
 |---|---|---|
-| **B4 · Mất cập nhật giỏ.** Có 13.132 lần thêm trả 200 nhưng tổng số lượng chỉ tăng 10.182. | [Khóa dòng người dùng](src/main/java/org/example/repository/UserRepository.java) trước khi ghi giỏ hoặc checkout. Mỗi tài khoản lần lượt xử lý các lần ghi. | Số lượng thiếu giảm **2.950 → 0**. V4 ghi đủ 4.802/4.802. Khi 100 VU chia sẻ ba tài khoản, P95 tăng từ 124,24 lên 740,41 ms. |
+| **B4 · Mất cập nhật giỏ.** Có 13.132 lượt thêm (+1 suất/lượt) trả 200 nhưng DB chỉ tăng 10.182 suất. | [Khóa dòng người dùng](src/main/java/org/example/repository/UserRepository.java) trước khi ghi giỏ hoặc checkout. Mỗi tài khoản lần lượt xử lý các lần ghi. | Số suất thiếu giảm **2.950 → 0**, V4 ghi đủ 4.802/4.802 suất. Khi 100 VU chia sẻ 3 tài khoản, P95 tăng từ 124,24 lên 740,41 ms. |
 | **B6 · Lệch tồn kho.** Tổng tồn cuối và lượng đã bán là 288 suất so với 275 suất ban đầu. | [Trừ kho nguyên tử](src/main/java/org/example/repository/FoodRepositoryImpl.java) khi món còn bán và đủ số lượng. [OrderService](src/main/java/org/example/service/OrderService.java) xử lý món theo ID tăng dần trong cùng giao dịch. | Khớp **275/275 suất** trên cả năm món. Phản hồi 5xx khi đặt đơn giảm **15 → 0**. Số đơn tạo được giảm từ 161 xuống 141. |
 | **C07 · Deadlock khi đặt nhiều món.** Hai giỏ có cùng món theo thứ tự ngược nhau từng gặp lỗi 1213 trong 5/5 vòng thử local. | [Khóa món theo ID tăng dần](src/main/java/org/example/service/OrderService.java) khi trừ hoặc hoàn kho. Giữ thứ tự hiển thị trong giỏ. | [C07 trên MySQL 8.4](docs/phase2/PHASE2_TEST_REPORT.md) đạt 5/5 vòng với 0 phản hồi 5xx. Ca này cũng đạt khi kiểm tra V4 trên MySQL 9.4. |
 | **B7-W · Hủy đơn và hoàn kho.** V1 còn 78 đơn chưa hủy và 5 món lệch kho sau tải. | [Cập nhật trạng thái có điều kiện](src/main/java/org/example/repository/OrderRepositoryImpl.java) theo phiên bản và trạng thái nguồn. Chỉ giao dịch đổi trạng thái thành công mới hoàn kho. | V4 hoàn tất **3.156** lượt đặt và hủy, còn **0** đơn chưa hủy và **0** món lệch kho. Kiểm thử C03–C04 kiểm tra riêng các thao tác đồng thời. |
-| **B5 · Truy vấn N+1.** Đọc một trang 5 đơn cần 7 SELECT. | [Phân trang ID rồi lấy chi tiết theo lô](src/main/java/org/example/repository/OrderRepository.java) bằng JOIN FETCH. | **7 → 3 SELECT/request**. Phân trang đúng. RPS trong bài tải gần như giữ nguyên, từ 470,88 xuống 468,92. |
+| **B5 · Truy vấn N+1.** Đọc một trang 5 đơn cần 7 SELECT. | [Phân trang ID rồi lấy chi tiết theo lô](src/main/java/org/example/repository/OrderRepository.java) bằng JOIN FETCH. | **7 → 3 SELECT/request** (tối đa 3 truy vấn; trang rỗng 2 truy vấn). Phân trang đúng. RPS trong bài tải gần như không đổi, từ 470,88 xuống 468,92. |
 | **B1 · Đọc lặp thực đơn.** Mỗi lần tải danh sách đều truy vấn MySQL. | [Cache Caffeine](docs/phase2/adr/ADR-005-menu-cache.md) theo danh mục, gộp các lần tải đồng thời cùng khóa. | **1.021,16 → 1.681,27 RPS**. P95 giảm **182,76 → 90,77 ms**. |
 | **B2 · Tìm kiếm lặp.** Cùng từ khóa vẫn chạy truy vấn LIKE. | Lưu kết quả theo danh mục và từ khóa đã bỏ khoảng trắng hai đầu. Vô hiệu hóa sau commit. | **1.100,88 → 1.743,75 RPS**. P95 giảm **100,50 → 11,38 ms**. |
 | **Quản trị món.** Biểu mẫu cũ có thể ghi đè dữ liệu mới. | [Kiểm tra phiên bản](docs/phase2/adr/ADR-002-admin-food-inventory-contract.md) qua `ETag`, `If-Match` hoặc `expectedVersion` khi PUT. | Thiếu điều kiện trả 428, phiên bản cũ trả 409. Các ca C05, C12 và C13 đạt trên V4. |
-| **Nâng cấp CSDL.** Schema ban đầu thiếu ràng buộc số học và quy trình nâng cấp có kiểm tra. | [Flyway](docs/phase2/adr/ADR-003-flyway-migration-and-read-optimization.md) kiểm tra schema, bổ sung 5 CHECK và 3 chỉ mục tổ hợp. | 7/7 kiểm thử migration và truy vấn đạt, gồm nâng cấp và rollback thủ công. |
-| **Bảo vệ API.** Đăng ký thiếu hạn mức riêng, yêu cầu xác thực có thể quá lớn và khó truy vết lỗi. | [Giới hạn đăng ký theo IP](src/main/java/org/example/platform/security/LoginRateLimiter.java), giới hạn body Auth 16.384 byte và gắn `X-Correlation-Id`. | Kiểm thử ghi nhận phản hồi 429 khi vượt hạn mức và 413 khi body quá lớn. [Kiểm thử xác thực](src/test/java/org/example/AuthIntegrationTest.java). |
 
 ## 6. Cách đánh giá trên Kaggle
 
 | Phiên bản | Vai trò trong phép so sánh |
 |---|---|
 | V1 | Mốc Phase 1 để đánh giá toàn bộ cải tiến. |
-| V2 | Phase 2 sau khi cải tiến                 |
+| V2 | Phase 2 với các cải tiến đồng thời, truy vấn hai giai đoạn và kiểm soát phiên bản (chưa có cache). |
 | V3 | Thử nghiệm bổ sung: Cache kết hợp thay đổi cách ghi và đọc giỏ hàng. |
 | **V4** | **Bản nộp** giữ Cache và khôi phục `CartService`, `CartRepository` của V2. |
+
+Cả bốn phiên bản được đóng gói thành 4 JAR chạy tuần tự trong cùng phiên Kaggle CPU ngày 14/12/2026 (4 vCPU, MySQL 8.0.46, mỗi bài chạy 1 lượt/phiên bản).
 
 [Phương pháp đo](docs/phase2/benchmark-methodology.md) · [Manifest và SHA-256](kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_environment_manifest.json) · [Hướng dẫn Kaggle](kaggle/script/README.md)
 
 ## 7. Kết quả và quyết định chọn V4
 
-**V2 → V4.** Thông lượng thực đơn tăng 86,9%, tìm kiếm tăng 62,9%. Số SELECT trên toàn bài B1 giảm từ 71.998 xuống 4 và B2 từ 64.247 xuống 33. Tỷ lệ cache hit trên toàn phiên V4 lần lượt là 97,50% và 94,07%.
+**V2 → V4 (tác động của cache khi giữ cùng luồng giỏ hàng).** Thông lượng B1 tăng 86,9% và B2 tăng 62,9%. Tổng SELECT trên toàn bài B1 giảm từ 71.998 xuống 4 và B2 từ 64.247 xuống 33. Tỷ lệ cache hit trên toàn phiên JVM V4 lần lượt là 97,50% và 94,07%.
 
-**V3 → V4.** Khi mỗi người dùng ảo có tài khoản riêng (B4-D), số lượt chờ khóa dòng giảm từ 29.717 xuống 0 và P95 từ 468,97 xuống 146,80 ms. B7-W ghi nhận hai dòng log báo deadlock ở V3 và không có dòng nào ở V4. Nhóm [rút thay đổi giỏ hàng của V3](docs/phase2/adr/ADR-006-cart-transaction.md).
+**V3 → V4 (rút thay đổi luồng giỏ hàng của V3).** Khi mỗi VU dùng tài khoản riêng (B4-D), số lượt chờ khóa dòng giảm từ 29.717 xuống 0 và P95 từ 468,97 xuống 146,80 ms. B7-W giảm từ 2 dòng log báo deadlock ở V3 xuống 0 ở V4. Nhóm [rút thay đổi giỏ hàng của V3](docs/phase2/adr/ADR-006-cart-transaction.md).
 
 ![Thông lượng và P95 theo từng kịch bản trên bốn phiên bản](kaggle/results/v1-v2-v3-v4-2026-12-14/kaggle_rps_p95_comparison.png)
 

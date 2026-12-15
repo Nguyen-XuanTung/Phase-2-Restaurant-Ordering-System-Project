@@ -60,9 +60,6 @@
 \institute[newVi -- V4]{Nhánh \texttt{newVi} -- Phiên bản nộp V4}
 \date[12/2026]{Tháng 12/2026}
 
-\newcommand{\srcnote}[1]{%
-  \par\vspace{0.2em}{\footnotesize\color{mutedGray}\textit{#1}}%
-}
 \newcommand{\exbadge}{%
   {\footnotesize\color{myNewColorA}\textbf{[Ví dụ minh họa]}}%
 }
@@ -93,7 +90,7 @@
 % ============================================================
 % SECTION 1: Concurrency & Data Correctness
 % ============================================================
-\section{Kiểm soát đồng thời và tính đúng đắn dữ liệu}
+\section{Kiểm soát đồng thời và tính đúng đắn}
 
 % ============================================================
 % Page 2: B4 Problem (Lost Update)
@@ -138,7 +135,7 @@
 \vspace{0.18em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Nguyên nhân (Phase 1):} \texttt{CartService.addToCart} đọc--cộng--ghi không khóa; mức cô lập \texttt{REPEATABLE READ} cho phép đọc cùng snapshot cũ trước khi bên kia commit.
+\textbf{Nguyên nhân (Phase 1):} \texttt{CartService.addToCart} đọc, cộng rồi ghi không khóa; mức cô lập \texttt{REPEATABLE READ} cho phép đọc cùng snapshot cũ trước khi bên kia commit.
 \end{minipage}
 \end{frame}
 
@@ -189,7 +186,7 @@
 % ============================================================
 % Page 4: B4 Results & Trade-off
 % ============================================================
-\begin{frame}{B4: Kết quả đối soát và đánh đổi dưới tải hotspot}
+\begin{frame}{B4: Kết quả đối soát và đánh đổi (V1 $\rightarrow$ V4)}
 \centering
 \begin{tikzpicture}
   % Left panel: Cart reconciliation
@@ -335,14 +332,14 @@
 \vspace{0.2em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Bản chất kỹ thuật:} \texttt{UPDATE} \textbf{vẫn sử dụng khóa dòng X-lock của InnoDB}, gộp bước kiểm tra điều kiện và phép trừ trên dữ liệu mới nhất nên loại bỏ khoảng trống giữa đọc và ghi.
+\textbf{Cơ chế:} Câu \texttt{UPDATE} vẫn dùng khóa dòng X-lock của InnoDB, gộp kiểm tra điều kiện và phép trừ trên dữ liệu mới nhất nên loại bỏ khoảng trống giữa đọc và ghi.
 \end{minipage}
 \end{frame}
 
 % ============================================================
 % Page 7: B6 Rollback & Results
 % ============================================================
-\begin{frame}{B6: Rollback nhiều món và kết quả đối soát}
+\begin{frame}{B6: Rollback nhiều món và đối soát (V1 $\rightarrow$ V4)}
 \begin{columns}[T, onlytextwidth]
 \begin{column}{0.47\textwidth}
   \centering
@@ -527,7 +524,7 @@
 % ============================================================
 % Page 11: B7-W Conditional Update Solution
 % ============================================================
-\begin{frame}{B7-W: Cập nhật trạng thái có điều kiện}
+\begin{frame}{B7-W: Cập nhật trạng thái có điều kiện (V1 $\rightarrow$ V4)}
 \begin{columns}[T, onlytextwidth]
 \begin{column}{0.55\textwidth}
   \centering
@@ -548,7 +545,7 @@
     \draw[arrErr] (r2) -- (o2);
   \end{tikzpicture}
   \par\vspace{0.15em}
-  {\footnotesize Cập nhật trạng thái và hoàn kho nằm trong \textbf{cùng transaction}; đây \textbf{không phải} \texttt{Idempotency-Key}.}
+  {\footnotesize Cập nhật trạng thái và hoàn kho nằm trong cùng transaction; cơ chế này khác với \texttt{Idempotency-Key}.}
 \end{column}
 \begin{column}{0.42\textwidth}
   \textbf{Kaggle B7-W (14/12/2026)}\\
@@ -569,7 +566,7 @@
   }
   \vspace{0.3em}
   \begin{itemize}\footnotesize\raggedright
-    \item Chỉ giao dịch có \texttt{affectedRows = 1} mới hoàn kho.
+    \item Chỉ giao dịch có \texttt{affectedRows = 1} (đổi đúng 1 dòng đơn) mới hoàn kho.
     \item Request đến sau khi đơn đã đổi trạng thái có thể bị từ chối ngay ở bước kiểm tra Java trước khi chạy câu JPQL.
   \end{itemize}
 \end{column}
@@ -614,14 +611,14 @@
 \vspace{0.2em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Ý nghĩa thiết kế:} Số câu SELECT không tăng theo số đơn trong trang (nhưng chi phí xử lý tổng không phải $O(1)$); trang rỗng chỉ cần 2 truy vấn. Tách hai bước tránh việc \texttt{JOIN FETCH} collection kèm phân trang gây nhân bản dòng và phân trang trong bộ nhớ.
+Số câu SELECT giữ ở mức tối đa 3 truy vấn (trang rỗng chỉ 2 truy vấn), không tăng theo số đơn trên trang. Tách hai bước tránh việc \texttt{JOIN FETCH} collection kèm phân trang gây nhân bản dòng và phân trang trong bộ nhớ.
 \end{minipage}
 \end{frame}
 
 % ============================================================
 % Page 13: B5 Results
 % ============================================================
-\begin{frame}{B5: Giảm câu SELECT nhưng thông lượng giữ nguyên}
+\begin{frame}{B5: Giảm SELECT, thông lượng giữ nguyên (V1 $\rightarrow$ V4)}
 \centering
 \begin{tikzpicture}
   % Left: SELECT/request
@@ -670,8 +667,7 @@
 \vspace{0.22em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Nhận định trung thực:} Giảm từ \textbf{7 xuống 3 SELECT/request} không tự động làm tăng thông lượng (\texttt{470,88} xuống \texttt{468,92 req/s}). Hiện chưa có dữ liệu profiling để xác định nút thắt còn lại của kịch bản B5.
-\srcnote{Nguồn: Kaggle CPU 14/12/2026 (\texttt{measure\_n\_plus\_one} và bài đo B5).}
+Giảm từ \textbf{7 xuống 3 SELECT/request}, nhưng thông lượng B5 gần như không đổi (\texttt{470,88} so với \texttt{468,92 req/s} trên Kaggle 14/12/2026). Chưa có dữ liệu profiling để xác định nút thắt còn lại của bài đo này.
 \end{minipage}
 \end{frame}
 
@@ -711,7 +707,7 @@
 \end{tabular}
 \par\vspace{0.25em}
 \raggedright\footnotesize
-\textbf{Nguyên tắc an toàn:} Caffeine cache danh sách DTO để hiển thị; luồng \textbf{checkout luôn kiểm tra tồn kho và lấy giá trực tiếp từ database}.
+Cache chỉ lưu danh sách DTO để hiển thị; luồng \textbf{checkout luôn kiểm tra tồn kho và lấy giá trực tiếp từ MySQL}.
 \end{minipage}
 \end{frame}
 
@@ -769,14 +765,14 @@
 \vspace{0.16em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Giới hạn trung thực:} Entry \texttt{gen = 0} \textbf{không bị xóa ngay lập tức} (hết hạn theo TTL hoặc đầy kích thước); request đang chạy song song không nhận dữ liệu mới tức thì.
+Mục cũ ở \texttt{gen = 0} tự hết hạn theo TTL (30 giây / 15 giây) hoặc bị loại khi đầy; request đọc đang chạy song song có thể vẫn nhận dữ liệu cũ trong thoáng chốc.
 \end{minipage}
 \end{frame}
 
 % ============================================================
 % Page 16: B1 & B2 Results (V2 -> V4 ONLY)
 % ============================================================
-\begin{frame}{B1 \& B2: Tác động của Caffeine Cache (V2 sang V4)}
+\begin{frame}{B1 \& B2: Hiệu quả Caffeine Cache (V2 $\rightarrow$ V4)}
 \centering
 \begin{tikzpicture}
   % Left chart: RPS V2 vs V4
@@ -837,11 +833,11 @@
 
   % Two large metric callout boxes replacing old 3rd chart
   \node[boxOk, text width=5.25cm, minimum height=0.82cm] at (-2.9, -1.80) {
-    \textbf{Tổng SELECT bài B1 (V2 $\rightarrow$ V4):}\\
+    \textbf{Tổng SELECT toàn bài B1 (V2 $\rightarrow$ V4):}\\
     {\large\textbf{71.998} $\longrightarrow$ \textbf{4}}
   };
   \node[boxOk, text width=5.25cm, minimum height=0.85cm] at (2.9, -1.80) {
-    \textbf{Tổng SELECT bài B2 (V2 $\rightarrow$ V4):}\\
+    \textbf{Tổng SELECT toàn bài B2 (V2 $\rightarrow$ V4):}\\
     {\large\textbf{64.247} $\longrightarrow$ \textbf{33}}
   };
 \end{tikzpicture}
@@ -849,14 +845,14 @@
 \vspace{0.1em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Cache hit toàn phiên JVM V4 (\texttt{@PreDestroy}):} thực đơn \textbf{97,50\%} (\texttt{191.398/196.299}), tìm kiếm \textbf{94,07\%} (\texttt{115.667/122.956}) trên dữ liệu seed nhỏ.
+Tỷ lệ cache hit trên toàn phiên JVM V4 đạt \textbf{97,50\%} với thực đơn và \textbf{94,07\%} với tìm kiếm (dữ liệu mẫu nhỏ, từ khóa lặp nhiều; Kaggle 14/12/2026).
 \end{minipage}
 \end{frame}
 
 % ============================================================
-% SECTION 3: Data Governance, Schema & API Protection
+% SECTION 3: Menu Version Governance
 % ============================================================
-\section{Quản trị dữ liệu, schema và bảo vệ API}
+\section{Quản trị phiên bản thực đơn}
 
 % ============================================================
 % Page 17: Version, ETag & If-Match
@@ -892,155 +888,26 @@
   \draw[arr] (db2) -- (db3);
 \end{tikzpicture}
 
-\vspace{0.18em}
+\vspace{0.22em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Hợp đồng \texttt{PUT /api/foods/\{id\}} (\texttt{FoodService.updateFood}):} thiếu version $\rightarrow$ \textbf{428} (\texttt{VERSION\_PRECONDITION\_REQUIRED}); lệch $\rightarrow$ \textbf{409} (\texttt{CONCURRENCY\_CONFLICT}); khớp $\rightarrow$ tiếp tục xử lý yêu cầu cập nhật.
+Khi gọi \texttt{PUT /api/foods/\{id\}} (\texttt{FoodService.updateFood}): thiếu version trả \textbf{428}, lệch version trả \textbf{409}, khớp version mới tiếp tục xử lý cập nhật.
 \end{minipage}
 \end{frame}
 
 % ============================================================
-% Page 18: Flyway, CHECK & Composite Indexes
+% SECTION 4: V1-V4 Comparison & Choosing V4
 % ============================================================
-\begin{frame}{Nâng cấp schema bằng Flyway, CHECK và Index}
-\centering
-\begin{tikzpicture}[scale=0.92, transform shape]
-  \node[boxDB, text width=2.6cm] (fdb) at (-4.3, 1.15) {\textbf{DB mới (trống)}\\Chạy từ \texttt{V1}};
-  \node[boxDB, text width=2.6cm] (pdb) at (-4.3, -0.15) {\textbf{DB Phase 1 cũ}\\(đã có dữ liệu)};
-  \node[boxA, text width=3.65cm] (val) at (-0.35, -0.15) {\texttt{Phase1BaselineValidator}\\Kiểm tra 7 bảng gốc,\\chưa có \texttt{version}, dữ liệu sạch};
-  \node[boxOk, text width=3.3cm] (v2) at (3.75, 0.50) {\textbf{Áp dụng migration \texttt{V2}}\\+ \texttt{ddl-auto: validate}};
-
-  \draw[arr] (fdb.east) -- (v2.north west);
-  \draw[arr] (pdb) -- (val);
-  \draw[arrA] (val.east) -- (v2.south west);
-\end{tikzpicture}
-
-\vspace{0.35em}
-\begin{columns}[T, onlytextwidth]
-\begin{column}{0.32\textwidth}
-  \begin{tikzpicture}
-    \node[boxA, text width=3.45cm, minimum height=2.95cm, align=left, inner sep=5pt] {
-      \textbf{3 cột \texttt{version}}\\[4pt]
-      \footnotesize Kiểm soát xung đột cập nhật ở thực thể món ăn, đơn hàng và chi tiết giỏ.
-    };
-  \end{tikzpicture}
-\end{column}
-\begin{column}{0.32\textwidth}
-  \begin{tikzpicture}
-    \node[boxA, text width=3.45cm, minimum height=2.95cm, align=left, inner sep=5pt] {
-      \textbf{5 ràng buộc \texttt{CHECK}}\\[4pt]
-      \footnotesize Chặn tồn kho, số lượng và giá không hợp lệ ở tầng cuối DB (không thay khóa đồng thời).
-    };
-  \end{tikzpicture}
-\end{column}
-\begin{column}{0.32\textwidth}
-  \begin{tikzpicture}
-    \node[boxA, text width=3.45cm, minimum height=2.95cm, align=left, inner sep=5pt] {
-      \textbf{3 composite index}\\[4pt]
-      \footnotesize Hỗ trợ truy vấn lọc và sắp xếp, nhưng hiệu quả phụ thuộc kế hoạch thực thi (không mặc định loại bỏ filesort, không tăng tốc \texttt{LIKE '\%q\%'}).
-    };
-  \end{tikzpicture}
-\end{column}
-\end{columns}
-\end{frame}
+\section{So sánh V1--V4 và lựa chọn bản nộp}
 
 % ============================================================
-% Page 19: API Protection & Observability
-% ============================================================
-\begin{frame}{Bảo vệ API đầu vào và khả năng truy vết}
-\centering
-\begin{tikzpicture}[scale=0.80, transform shape]
-  % Request entry (every request passes CorrelationIdFilter)
-  \node[boxDB, text width=1.15cm, minimum height=1.2cm] (cli) at (-5.50, 1.15) {\textbf{Client}};
-  \node[boxA, text width=2.95cm, minimum height=1.2cm] (cid) at (-2.95, 1.15) {\texttt{CorrelationIdFilter}\\Gắn ID vào\\header \& MDC};
-
-  % Top branch: Auth endpoints only
-  \node[boxB, text width=3.45cm, minimum height=1.2cm] (lim) at (0.65, 2.15) {\texttt{LoginIpFilter}\\{\scriptsize\texttt{POST /api/auth/register}\\\texttt{POST /api/auth/token}}\\Rate limit IP $\rightarrow$ \textbf{429}};
-  \node[boxB, text width=3.35cm, minimum height=1.2cm] (adv) at (4.65, 2.15) {\texttt{AuthJsonAdvice}\\$\to$ \texttt{AuthController}\\Strict JSON, body $\le 16.384$B,\\rate limit email};
-
-  % Middle branch: Other APIs bypass LoginIpFilter & AuthJsonAdvice
-  \node[boxDB, text width=3.45cm, minimum height=1.2cm] (oth) at (0.65, 0.15) {\textbf{Các API khác}\\(Không qua \texttt{LoginIpFilter}\\và \texttt{AuthJsonAdvice})};
-
-  % Bottom dashed error handlers (only when exception occurs)
-  \node[boxErr, text width=4.05cm, minimum height=1.15cm] (ge) at (0.25, -1.75) {\textbf{\texttt{GlobalErrors}} (khi có ngoại lệ)\\\scriptsize \textbf{413} vượt body, \textbf{400} JSON, \textbf{409} DB/đồng thời};
-  \node[boxWait, text width=3.35cm, minimum height=1.15cm] (ae) at (4.65, -1.75) {\textbf{\texttt{AuthErrors}} (khi lỗi Auth)\\\scriptsize \textbf{429} email, \textbf{401/403/400}, \textbf{409} trùng TK};
-
-  \draw[arr] (cli) -- (cid);
-  \draw[arrB] (cid.east) -- ++(0.25, 0) |- (lim.west);
-  \draw[arrB] (lim) -- (adv);
-  \draw[arr] (cid.east) -- ++(0.25, 0) |- (oth.west);
-  \draw[arrDash] (oth.south) -- ([xshift=0.40cm]ge.north);
-  \draw[arrDash] (adv.south) -- node[right, font=\scriptsize, pos=0.65]{Lỗi Auth} (ae.north);
-  \draw[arrDash] (adv.south |- 0, -0.82) -- ([xshift=1.30cm]ge.north |- 0, -0.82) -- ([xshift=1.30cm]ge.north);
-\end{tikzpicture}
-
-\vspace{0.18em}
-\begin{minipage}{0.96\linewidth}
-\footnotesize
-\textbf{Giới hạn trung thực:} \texttt{LoginRateLimiter} lưu trên RAM 1 JVM và đọc \texttt{getRemoteAddr()} (bỏ qua \texttt{X-Forwarded-For}); trên Kaggle, hạn mức đăng nhập được nới lên \texttt{1.000.000}. Correlation ID chỉ phục vụ truy vết.
-\end{minipage}
-\end{frame}
-
-% ============================================================
-% SECTION 4: Kaggle Benchmarks & Choosing V4 (ONLY divider kept)
-% ============================================================
-\section{Thực nghiệm Kaggle và lựa chọn V4}
-\begin{frame}
-\vfill
-\centering
-\begin{beamercolorbox}[sep=8pt,center,shadow=true,rounded=true]{title}
-  \usebeamerfont{title}\insertsectionhead\par%
-\end{beamercolorbox}
-\vfill
-\end{frame}
-
-% ============================================================
-% Page 21: Kaggle Methodology (No dense 10-row table)
-% ============================================================
-\begin{frame}{Phương pháp thực nghiệm trên Kaggle}
-\begin{columns}[T, onlytextwidth]
-\begin{column}{0.48\textwidth}
-  \begin{tikzpicture}
-    \node[boxDB, text width=5.2cm, align=left, inner sep=6pt] (env) {
-      \textbf{1. Môi trường Kaggle cố định (14/12/2026)}\\[4pt]
-      \footnotesize
-      $\bullet$ \textbf{Phần cứng:} 4 vCPU Intel Xeon 2,20 GHz, 32 GB RAM, Ubuntu 24.04.5.\\
-      $\bullet$ \textbf{Nền tảng:} OpenJDK \texttt{21.0.13.1}, MySQL \texttt{8.0.46}, k6 \texttt{v0.56.0}.\\
-      $\bullet$ \textbf{Cấu hình chung:} \texttt{-Xms2g -Xmx6g}, Hikari 50, Tomcat 200, BCrypt cost 10, \texttt{open-in-view=false}, nới hạn mức đăng nhập lên \texttt{1.000.000}.
-    };
-    \node[boxWait, text width=5.2cm, align=left, inner sep=6pt, below=0.22cm of env] (lim) {
-      \textbf{2. Giới hạn phép đo \& môi trường DB}\\[3pt]
-      \footnotesize
-      $\bullet$ Mỗi kịch bản chỉ chạy \textbf{1 lượt/phiên bản}.\\
-      $\bullet$ Tách biệt \textbf{Kaggle MySQL 8.0.46}, \textbf{Docker trước V4 MySQL 8.4} và \textbf{local V4 MySQL 9.4}.
-    };
-  \end{tikzpicture}
-\end{column}
-\begin{column}{0.49\textwidth}
-  \begin{tikzpicture}
-    \node[boxA, text width=5.3cm, align=left, inner sep=6pt] (run) {
-      \textbf{3. Quy trình chạy bốn phiên bản}\\[4pt]
-      \footnotesize
-      $\bullet$ Đóng gói riêng 4 JAR: \textbf{V1}, \textbf{V2}, \textbf{V3}, \textbf{V4}.\\
-      $\bullet$ Reset dữ liệu về trạng thái \textbf{D0} trước các bài ghi/trộn và chạy tuần tự trong cùng một phiên Kaggle.
-    };
-    \node[boxOk, text width=5.3cm, align=left, inner sep=6pt, below=0.25cm of run] (eval) {
-      \textbf{4. Tách hai mục tiêu đánh giá}\\[4pt]
-      \footnotesize
-      $\bullet$ \textbf{Hiệu năng:} RPS, P95, P99 và \textbf{9 bài có threshold} (\texttt{B0--B5}, \texttt{B4-D}, \texttt{B7}, \texttt{B7-W}).\\
-      $\bullet$ \textbf{Tính đúng đắn:} đối soát DB (\texttt{B4}, \texttt{B4-D}, \texttt{B6}, \texttt{B7-W}); riêng \textbf{B6 không đặt threshold} hiệu năng.
-    };
-  \end{tikzpicture}
-\end{column}
-\end{columns}
-\srcnote{Nguồn: \texttt{kaggle\_environment\_manifest.json}, \texttt{kaggle/script/benchmarks/*.js}.}
-\end{frame}
-
-% ============================================================
-% Page 22: Evolution V1 -> V4 (Larger, Less Text)
+% Page 18: Evolution V1 -> V4 (includes concise Kaggle setup)
 % ============================================================
 \begin{frame}{Tiến trình phát triển bốn phiên bản V1 đến V4}
 \centering
+{\footnotesize Bốn bản JAR chạy tuần tự trong cùng phiên Kaggle CPU 14/12/2026 (4 vCPU, MySQL 8.0.46, reset D0 trước bài ghi, 1 lượt/bài).}
+
+\vspace{0.25em}
 \begin{tikzpicture}[scale=0.86, transform shape]
   \node[boxDB, text width=2.55cm, minimum height=2.2cm] (v1) at (-5.1, -0.3) {
     \textbf{\normalsize V1}\\[4pt]
@@ -1049,7 +916,7 @@
 
   \node[boxA, text width=2.85cm, minimum height=2.2cm] (v2) at (-1.1, -0.3) {
     \textbf{\normalsize V2}\\[4pt]
-    \footnotesize Đúng đắn đồng thời,\\giảm N+1 (B5),\\schema Flyway
+    \footnotesize Đúng đắn đồng thời,\\giảm N+1 (B5),\\quản trị phiên bản
   };
 
   \node[boxWait, text width=3.15cm, minimum height=1.95cm] (v3) at (1.75, 2.35) {
@@ -1069,15 +936,15 @@
   \draw[arrOk] (v3.east) -| node[above, font=\scriptsize, pos=0.25]{Giữ Cache} (v4.north);
 \end{tikzpicture}
 
-\vspace{0.3em}
+\vspace{0.25em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Bản chất lựa chọn V4:} V4 \textbf{không phải} phiên bản cộng dồn mọi thay đổi từ V3, mà là kết quả của vòng lặp thử nghiệm và \textbf{rút bỏ thay đổi giỏ gây hồi quy} theo \texttt{ADR-006}.
+V4 không cộng dồn mọi thay đổi của V3 mà giữ Caffeine Cache và khôi phục luồng giỏ hàng V2 theo \texttt{ADR-006}.
 \end{minipage}
 \end{frame}
 
 % ============================================================
-% Page 23: Why Not V3? Account Distribution & Cart Flow
+% Page 19: Why Not V3? Account Distribution & Cart Flow
 % ============================================================
 \begin{frame}{Vì sao không chọn V3? Tài khoản và luồng giỏ}
 \centering
@@ -1124,14 +991,14 @@
 \vspace{0.18em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Lưu ý xác minh (\texttt{ADR-006}):} Log V3 chưa đủ để quy kết câu SQL cụ thể gây ra từng lần chờ khóa hay deadlock ở B4-D và B7-W; đối chiếu hiệu năng cho thấy cần rút thử nghiệm giỏ của V3.
+Log V3 chưa đủ để quy kết câu SQL cụ thể gây từng pha chờ khóa hay deadlock; quyết định rút thử nghiệm dựa trên đối chiếu kết quả B4-D và B7-W (\texttt{ADR-006}).
 \end{minipage}
 \end{frame}
 
 % ============================================================
-% Page 24: Empirical Evidence V3 -> V4
+% Page 20: Empirical Evidence V3 -> V4
 % ============================================================
-\begin{frame}{Bằng chứng thực nghiệm rút thay đổi giỏ V3}
+\begin{frame}{Bằng chứng rút thay đổi giỏ V3 (V3 $\rightarrow$ V4)}
 \centering
 \begin{tikzpicture}
   % Left: B4-D Row lock waits
@@ -1195,44 +1062,34 @@
 \vspace{0.18em}
 \begin{minipage}{0.96\linewidth}
 \begin{itemize}\footnotesize
-  \item \textbf{B4-D (V3 $\rightarrow$ V4):} Lượt chờ khóa dòng giảm từ \textbf{29.717 xuống 0}; P95 giảm \textbf{468,97 xuống 146,80 ms} (giảm khoảng \textbf{68,7\%}).
-  \item \textbf{B7-W (V3 $\rightarrow$ V4):} Giảm từ 2 lỗi thêm món và 2 dòng log báo deadlock xuống \textbf{0} (phân biệt số dòng log với số sự kiện deadlock); loại bỏ hồi quy quan sát được trong phiên 14/12/2026.
+  \item \textbf{B4-D (V3 $\rightarrow$ V4):} Lượt chờ khóa dòng giảm từ \textbf{29.717 xuống 0} (chờ khóa không phải deadlock); P95 giảm \textbf{468,97 xuống 146,80 ms} (giảm 68,7\%).
+  \item \textbf{B7-W (V3 $\rightarrow$ V4):} Giảm từ 2 lỗi thêm món và 2 dòng log báo deadlock xuống \textbf{0} (phân biệt số dòng log với số sự kiện deadlock ở DB).
 \end{itemize}
 \end{minipage}
 \end{frame}
 
 % ============================================================
-% SECTION 5: Trade-offs, Limitations & Decision
+% Page 21: Final Summary, Limitations & Decision
 % ============================================================
-\section{Đánh đổi, giới hạn và quyết định nộp bài}
-
-% ============================================================
-% Page 25: Combined V4 Results, Trade-offs & Limitations
-% ============================================================
-\begin{frame}{Tổng hợp kết quả, đánh đổi và giới hạn của V4}
+\begin{frame}{Lựa chọn V4 và các giới hạn hiện tại}
 \centering
 \begin{tikzpicture}
-  \node[boxOk, text width=5.65cm, minimum height=1.55cm, align=left, inner sep=5pt, anchor=west] (ok) at (-5.65, 0) {
-    \textbf{Đạt 6 / 9 threshold Kaggle (14/12/2026):}\\
-    {\footnotesize \texttt{B1}, \texttt{B2}, \texttt{B3}, \texttt{B5}, \texttt{B4-D} (11.762/11.762), \texttt{B7-W} (3.156 sạch)}
-  };
-  \node[boxDB, text width=4.70cm, minimum height=1.55cm, align=left, inner sep=5pt, anchor=east] (b6) at (5.65, 0) {
-    \textbf{B6 (đánh giá riêng, không ngưỡng):}\\
-    {\footnotesize Đối soát \textbf{275/275} suất, \textbf{0} phản hồi \texttt{5xx}}
+  \node[boxOk, text width=11.0cm, align=left, inner sep=6pt] (sum) {
+    \textbf{Cơ sở chọn V4:} Giữ tính đúng đắn ở các bài ghi (B4, B6, B7-W), giữ hiệu quả đọc của Caffeine Cache (B1, B2) và loại bỏ hồi quy chờ khóa của V3 (B4-D, B7-W).\\[3pt]
+    \footnotesize\textbf{Ngưỡng Kaggle 14/12/2026:} Đạt \textbf{6/9} bài có ngưỡng (\texttt{B1, B2, B3, B5, B4-D, B7-W}); riêng \texttt{B6} đánh giá đúng đắn riêng, không tính vào mẫu số 9.
   };
 \end{tikzpicture}
 
-\vspace{0.25em}
-\textbf{\footnotesize Ba threshold chưa đạt (3 / 9 kịch bản):}\\[0.15em]
+\vspace{0.28em}
 {\footnotesize
 \renewcommand{\arraystretch}{1.15}
 \begin{tabular}{llcc}
   \toprule
-  \textbf{Kịch bản} & \textbf{Chỉ số} & \textbf{Kết quả V4} & \textbf{Ngưỡng k6} \\
+  \textbf{3/9 bài chưa đạt ngưỡng} & \textbf{Chỉ số} & \textbf{Kết quả V4} & \textbf{Ngưỡng k6} \\
   \midrule
-  \textbf{B0} (Tải lịch sử 500 VU) & P95 & \textbf{\color{errRed}11.156,70 ms} & $<$ 500 ms \\
-  \textbf{B4} (Giỏ hotspot 3 TK) & P95 & \textbf{\color{errRed}740,41 ms} & $<$ 300 ms \\
-  \textbf{B7} (Tải hỗn hợp) & P99 & \textbf{\color{errRed}2.603,80 ms} & $<$ 2.500 ms \\
+  \textbf{B0} (500 VU, có đăng nhập) & P95 & \textbf{\color{errRed}11.156,70 ms} & $<$ 500 ms \\
+  \textbf{B4} (100 VU / 3 tài khoản) & P95 & \textbf{\color{errRed}740,41 ms} & $<$ 300 ms \\
+  \textbf{B7} (tải hỗn hợp 200 VU) & P99 & \textbf{\color{errRed}2.603,80 ms} & $<$ 2.500 ms \\
   \bottomrule
 \end{tabular}
 }
@@ -1240,37 +1097,9 @@
 \vspace{0.3em}
 \begin{minipage}{0.96\linewidth}
 \begin{itemize}\footnotesize
-  \item \textbf{Hotspot \& đồng bộ:} Ưu tiên đúng dữ liệu làm thao tác cùng tài khoản phải chờ khóa \texttt{users(id)}.
-  \item \textbf{Trạng thái 1 JVM \& hoãn \texttt{Idempotency-Key}:} \texttt{CaffeineMenuCache} và \texttt{LoginRateLimiter} nội bộ JVM (chỉ đọc \texttt{getRemoteAddr()}); \texttt{Idempotency-Key} đang hoãn (\texttt{ADR-004}).
-  \item \textbf{Kiểm thử cục bộ V4:} \texttt{PHASE2\_TEST\_REPORT.md} ghi nhận \texttt{126/126} Maven và \texttt{211/211} API checks trên MySQL \texttt{9.4}, nhưng chưa có log gốc riêng của V4 trong repo và chưa chạy lại trên Docker MySQL \texttt{8.4}.
+  \item Khóa \texttt{users(id)} làm tăng độ trễ khi nhiều VU dùng chung một tài khoản (B4); Caffeine Cache chỉ có hiệu lực trong một JVM; \texttt{Idempotency-Key} đang hoãn (\texttt{ADR-004}).
+  \item Mỗi bài Kaggle chỉ chạy 1 lượt/phiên bản; kiểm thử cục bộ V4 trên MySQL 9.4 (ghi trong \texttt{PHASE2\_TEST\_REPORT.md}) chưa có log gốc trong repo và chưa chạy lại trên Docker MySQL 8.4.
 \end{itemize}
-\end{minipage}
-\end{frame}
-
-% ============================================================
-% Page 26: Conclusion - Choosing V4
-% ============================================================
-\begin{frame}{Quyết định chọn V4 để nộp bài}
-\centering
-\begin{tikzpicture}[node distance=0.30cm]
-  \node[boxOk, text width=11.0cm, align=left, inner sep=7pt] (r1) {
-    \textbf{\normalsize 1. Bảo toàn tính đúng đắn trong phạm vi kiểm thử}\\[2pt]
-    \footnotesize B4 khớp \texttt{4.802/4.802}, B6 khớp \texttt{275/275} (\texttt{0} lỗi \texttt{5xx}), B7-W đạt \texttt{3.156} chu kỳ đặt/hủy sạch.
-  };
-  \node[boxA, text width=11.0cm, align=left, inner sep=7pt, below=of r1] (r2) {
-    \textbf{\normalsize 2. Giữ cải tiến Caffeine Cache có hiệu quả thực nghiệm}\\[2pt]
-    \footnotesize So với V2, B1 và B2 tăng thông lượng rõ rệt (\texttt{+86,9\%} và \texttt{+62,9\%}), tổng \texttt{SELECT} giảm xuống 4 và 33 câu.
-  };
-  \node[boxOk, text width=11.0cm, align=left, inner sep=7pt, below=of r2] (r3) {
-    \textbf{\normalsize 3. Rút bỏ thay đổi luồng giỏ V3 gây hồi quy quan sát được}\\[2pt]
-    \footnotesize Khôi phục giỏ V2 đưa B4-D về \texttt{0} lượt chờ khóa dòng; B7-W không còn ghi nhận dòng log báo deadlock trong lần chạy V4.
-  };
-\end{tikzpicture}
-
-\vspace{0.35em}
-\begin{minipage}{0.96\linewidth}
-\footnotesize
-\textbf{Kết luận:} Đây là lựa chọn dựa trên ưu tiên của nhóm và kết quả thực nghiệm 14/12/2026 (không khẳng định V4 tối ưu toàn cục; V4 không nhanh nhất ở mọi kịch bản và vẫn còn 3/9 threshold chưa đạt).
 \end{minipage}
 \end{frame}
 
