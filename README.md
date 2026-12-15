@@ -4,7 +4,7 @@
 
 ByteMe cung cấp 18 API đặt món cho một nhà hàng. Phase 2 tập trung vào việc ghi đúng giỏ hàng và tồn kho khi có nhiều người dùng đồng thời, giảm truy vấn lặp và rút ngắn thời gian đọc thực đơn.
 
-[Bảng cải tiến và kết quả](#5-vấn-đề-ở-phase-1--giải-pháp-ở-phase-2--kết-quả) · [Báo cáo đồ án](docs/phase2/ByteMe_Phase1_Phase2_Final_Report.md) · [Kết quả Kaggle V1–V4](kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) · [Đặc tả API](src/main/resources/static/openapi.yaml) · [Hướng dẫn chạy](#9-khởi-chạy-và-kiểm-thử)
+[Bảng cải tiến và kết quả](#5-vấn-đề-ở-phase-1--giải-pháp-ở-phase-2--kết-quả) · [Báo cáo đồ án](docs/phase2/ByteMe_Phase1_Phase2_Final_Report.md) · [Kết quả Kaggle V1–V4](kaggle/results/v1-v2-v3-v4-2026-12-14/README.md) · [Đặc tả API](src/main/resources/static/openapi.yaml) · [Hướng dẫn chạy](#9-khởi-chạy-và-kiểm-thử) · [Slide bảo vệ Phase 2](docs/presentation/ByteMe_Phase2_Improvements.pdf)
 
 ## 1. Tổng quan
 
