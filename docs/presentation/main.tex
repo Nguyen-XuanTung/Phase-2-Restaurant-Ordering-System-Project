@@ -181,7 +181,7 @@
 \begin{minipage}{0.96\linewidth}
 \begin{itemize}\footnotesize
   \item Dòng \texttt{users} luôn tồn tại trước khi giỏ được tạo; các thao tác sửa giỏ và checkout cùng tài khoản dùng chung một điểm đồng bộ.
-  \item Các tài khoản khác nhau khóa các dòng \texttt{users} riêng, không bị tuần tự hóa chéo nhau.
+  \item Các tài khoản khác nhau không phải chờ nhau trên cùng một khóa neo \texttt{users}.
 \end{itemize}
 \end{minipage}
 \end{frame}
@@ -193,7 +193,7 @@
 \centering
 \begin{tikzpicture}
   % Left panel: Cart reconciliation
-  \begin{scope}[shift={(-3.05, 0)}]
+  \begin{scope}[shift={(-3.05, 0.22)}]
     \node[font=\small\bfseries, color=inkDark] at (0, 2.75) {Đối soát giỏ hàng B4 (suất)};
     \draw[thick, inkDark] (-2.3, -0.45) -- (2.3, -0.45);
     \draw[thick, inkDark] (-2.3, -0.45) -- (-2.3, 2.40);
@@ -207,26 +207,27 @@
     \fill[errRed!80] (-0.98, -0.45) rectangle (-0.28, -0.45+1.782);
     \node[above, font=\scriptsize, color=inkDark] at (-1.40, -0.45+2.298) {13.132};
     \node[above, font=\scriptsize, color=errRed] at (-0.63, -0.45+1.782) {10.182};
-    \node[below, font=\footnotesize, align=center] at (-1.01, -0.48) {\textbf{V1}\\{\color{errRed}mất 2.950}};
+    \node[below, font=\footnotesize, align=center] at (-1.01, -0.46) {\textbf{V1}\\{\color{errRed}mất 2.950}};
 
     % V4: ack 4802 (0.840), actual 4802 (0.840)
     \fill[v4Bar] (0.35, -0.45) rectangle (1.05, -0.45+0.840);
     \fill[okGreen!85] (1.12, -0.45) rectangle (1.82, -0.45+0.840);
     \node[above, font=\scriptsize, color=v4Bar] at (0.70, -0.45+0.840) {4.802};
     \node[above, font=\scriptsize, color=okGreen] at (1.47, -0.45+0.840) {4.802};
-    \node[below, font=\footnotesize, align=center] at (1.08, -0.48) {\textbf{V4}\\{\color{okGreen}mất 0}};
+    \node[below, font=\footnotesize, align=center] at (1.08, -0.46) {\textbf{V4}\\{\color{okGreen}mất 0}};
 
-    % Compact legend
-    \fill[v1Bar] (-2.38, -1.42) rectangle (-2.13, -1.22);
-    \node[right, font=\scriptsize] at (-2.08, -1.32) {Ghi nhận 200};
-    \fill[errRed!80] (-0.30, -1.42) rectangle (-0.05, -1.22);
-    \node[right, font=\scriptsize] at (0.00, -1.32) {Tăng thực tế};
-    \fill[okGreen!85] (1.72, -1.42) rectangle (1.97, -1.22);
-    \node[right, font=\scriptsize] at (2.02, -1.32) {Khớp};
+    % Compact 2-row legend distinguishing HTTP additions (+1 unit) vs DB delta
+    \fill[v1Bar] (-2.30, -1.56) rectangle (-2.12, -1.38);
+    \fill[v4Bar] (-2.08, -1.56) rectangle (-1.90, -1.38);
+    \node[right, font=\scriptsize] at (-1.84, -1.47) {Lượt thêm 200 (+1 suất / lượt)};
+    \fill[errRed!80] (-2.30, -1.88) rectangle (-2.12, -1.70);
+    \node[right, font=\scriptsize] at (-2.06, -1.79) {Tăng thực tế DB (V1)};
+    \fill[okGreen!85] (0.55, -1.88) rectangle (0.73, -1.70);
+    \node[right, font=\scriptsize] at (0.79, -1.79) {Tăng thực tế DB (V4)};
   \end{scope}
 
   % Right panel: P95 latency
-  \begin{scope}[shift={(3.15, 0)}]
+  \begin{scope}[shift={(3.15, 0.22)}]
     \node[font=\small\bfseries, color=inkDark] at (0, 2.75) {Độ trễ P95 B4 (ms)};
     \draw[thick, inkDark] (-2.1, -0.45) -- (2.1, -0.45);
     \draw[thick, inkDark] (-2.1, -0.45) -- (-2.1, 2.40);
@@ -349,14 +350,14 @@
   \begin{tikzpicture}[node distance=0.22cm]
     \node[boxDB, text width=4.75cm] (s1) {\textbf{\texttt{@Transactional OrderService.create()}}\\1. Khóa giỏ qua \texttt{getItemsForCheckout()}};
     \node[boxOk, text width=4.75cm, below=of s1] (s2) {2. Trừ kho Món 1: \texttt{affectedRows = 1}\\{\scriptsize (tạm giảm trong transaction)}};
-    \node[boxErr, text width=4.75cm, below=of s2] (s3) {3. Trừ kho Món 2: \texttt{affectedRows = 0}\\{\scriptsize Ném \texttt{409 INSUFFICIENT\_STOCK}}};
+    \node[boxErr, text width=4.75cm, below=of s2] (s3) {3. Trừ kho Món 2: \texttt{affectedRows = 0}\\{\scriptsize Ném \texttt{BusinessException} (\texttt{INSUFFICIENT\_STOCK})}};
     \node[boxWait, text width=4.75cm, below=of s3] (s4) {\textbf{4. ROLLBACK toàn bộ giao dịch}\\$\bullet$ Khôi phục kho Món 1\\$\bullet$ Không tạo đơn, giữ nguyên giỏ};
     \draw[arr] (s1) -- (s2);
     \draw[arr] (s2) -- (s3);
     \draw[arrErr] (s3) -- (s4);
   \end{tikzpicture}
   \par\vspace{0.18em}
-  {\footnotesize\color{mutedGray} \texttt{UPDATE} nguyên tử 1 món; \texttt{@Transactional} nguyên tử cả đơn.}
+  {\footnotesize\color{mutedGray} \texttt{GlobalErrors} ánh xạ sang HTTP 409; \texttt{@Transactional} bảo toàn cả đơn.}
 \end{column}
 \begin{column}{0.50\textwidth}
   \textbf{Đối soát B6 trên Kaggle (14/12/2026)}\\
@@ -377,10 +378,10 @@
     \bottomrule
   \end{tabular}
   }
-  \vspace{0.35em}
+  \vspace{0.3em}
   \begin{itemize}\footnotesize
-    \item Không đánh đồng 13 suất lệch kho với 13 đơn hàng.
-    \item Chưa đủ bằng chứng để quy toàn bộ chênh lệch 161 $\to$ 141 đơn cho riêng overselling.
+    \item 13 suất lệch kho khác với 13 đơn hàng.
+    \item Chưa đủ bằng chứng quy toàn bộ chênh lệch số đơn cho overselling.
   \end{itemize}
 \end{column}
 \end{columns}
@@ -457,7 +458,7 @@
   \par\vspace{0.2em}
   \begin{tikzpicture}
     \node[boxDB, text width=5.8cm, align=left, inner sep=4pt] {
-      {\scriptsize\textbf{Code rút gọn (\texttt{OrderService.create}):}}\\
+      {\scriptsize\textbf{Code rút gọn (\texttt{OrderService.create}, lược \texttt{reservedByFoodId.put}):}}\\
       {\scriptsize\texttt{cart.entrySet().stream()}}\\
       {\scriptsize\texttt{  .sorted(Map.Entry.comparingByKey())}}\\
       {\scriptsize\texttt{  .forEach(e -> foodService.reserveStock(}}\\
@@ -503,8 +504,8 @@
 \begin{tikzpicture}[scale=0.98, transform shape]
   \node[boxDB, text width=2.55cm, minimum height=2.2cm] (ord) at (-4.3, 0) {\textbf{Đơn \#1001}\\Trạng thái:\\\texttt{PENDING}\\(đã trừ 2 suất)};
 
-  \node[boxA, text width=3.4cm] (c1) at (-0.6, 1.05) {Req A: \texttt{DELETE /orders/1001}\\Đọc \texttt{PENDING}, \texttt{canMove()} đạt};
-  \node[boxB, text width=3.4cm] (c2) at (-0.6, -1.05) {Req B: \texttt{DELETE /orders/1001}\\Đọc \texttt{PENDING}, \texttt{canMove()} đạt};
+  \node[boxA, text width=3.4cm] (c1) at (-0.6, 1.05) {Req A: \texttt{DELETE /api/orders/1001}\\Đọc \texttt{PENDING}, qua kiểm tra Java};
+  \node[boxB, text width=3.4cm] (c2) at (-0.6, -1.05) {Req B: \texttt{DELETE /api/orders/1001}\\Đọc \texttt{PENDING}, qua kiểm tra Java};
 
   \node[boxErr, text width=3.45cm, minimum height=2.2cm] (res) at (3.75, 0) {\textbf{Nguy cơ xung đột}\\Cùng gọi \texttt{releaseStock()}\\$\rightarrow$ có thể \textbf{hoàn kho 2 lần}\\hoặc ghi đè trạng thái};
 
@@ -517,8 +518,8 @@
 \vspace{0.35em}
 \begin{minipage}{0.96\linewidth}
 \begin{itemize}\footnotesize
-  \item \textbf{State Machine chưa đủ:} \texttt{OrderService.canMove()} kiểm tra chuyển trạng thái trong JVM trên snapshot cũ, không bảo vệ thao tác cập nhật đồng thời.
-  \item \textbf{Bằng chứng thực tế ở V1:} Kiểm thử \texttt{C03} ghi nhận hai luồng cùng trả \texttt{200} và mất đúng đắn hoàn kho; trên Kaggle B7-W, V1 sót \textbf{78 đơn chưa hủy} và \textbf{5 món lệch tồn kho}.
+  \item \textbf{Nguyên nhân (V1):} \texttt{OrderService.cancel()} kiểm tra \texttt{status != PENDING} trên snapshot trong Java, không khóa cập nhật ở DB.
+  \item \textbf{Bằng chứng thực tế V1:} Ca kiểm thử \texttt{C03} ghi nhận hai luồng cùng thành công và gây sai lệch hoàn kho; trên Kaggle B7-W, V1 sót \textbf{78 đơn chưa hủy} và \textbf{5 món lệch tồn kho}.
 \end{itemize}
 \end{minipage}
 \end{frame}
@@ -531,13 +532,14 @@
 \begin{column}{0.55\textwidth}
   \centering
   \begin{tikzpicture}
-    \node[boxDB, text width=5.35cm, align=left, inner sep=5pt] (jpql) at (0, 2.0) {
-      {\scriptsize\textbf{Điều kiện JPQL rút gọn} (\texttt{OrderRepositoryImpl}):}\\[2pt]
+    \node[boxDB, text width=5.35cm, align=left, inner sep=5pt] (jpql) at (0, 2.25) {
+      {\scriptsize\textbf{Điều kiện JPQL rút gọn (\texttt{OrderRepositoryImpl}):}}\\[2pt]
       {\scriptsize\texttt{WHERE o.id = :id}}\\
       {\scriptsize\texttt{  AND o.status IN :allowed}}\\
       {\scriptsize\texttt{  AND o.version = :expectedVersion}}
     };
 
+    \node[font=\scriptsize\bfseries, color=myNewColorA] at (0, 1.05) {[Minh họa khi 2 request cùng đọc \texttt{PENDING}]};
     \node[boxA, text width=2.45cm] (r1) at (-1.40, 0.25) {\textbf{Req A} chạy trước\\\texttt{affectedRows = 1}};
     \node[boxB, text width=2.45cm] (r2) at (1.40, 0.25) {\textbf{Req B} chạy sau\\\texttt{affectedRows = 0}};
     \node[boxOk, text width=2.45cm] (o1) at (-1.40, -1.20) {Hoàn kho theo \texttt{foodId}\\(cùng Tx) $\rightarrow$ \textbf{200}};
@@ -545,7 +547,7 @@
     \draw[arrOk] (r1) -- (o1);
     \draw[arrErr] (r2) -- (o2);
   \end{tikzpicture}
-  \par\vspace{0.18em}
+  \par\vspace{0.15em}
   {\footnotesize Cập nhật trạng thái và hoàn kho nằm trong \textbf{cùng transaction}; đây \textbf{không phải} \texttt{Idempotency-Key}.}
 \end{column}
 \begin{column}{0.42\textwidth}
@@ -565,10 +567,10 @@
     \bottomrule
   \end{tabular}
   }
-  \vspace{0.35em}
+  \vspace{0.3em}
   \begin{itemize}\footnotesize\raggedright
-    \item Chỉ giao dịch có \texttt{affectedRows = 1} mới hoàn kho (\texttt{releaseOrderStockSorted}).
-    \item State Machine vẫn kiểm tra luồng hợp lệ trước khi xuống DB.
+    \item Chỉ giao dịch có \texttt{affectedRows = 1} mới hoàn kho.
+    \item Request đến sau khi đơn đã đổi trạng thái có thể bị từ chối ngay ở bước kiểm tra Java trước khi chạy câu JPQL.
   \end{itemize}
 \end{column}
 \end{columns}
@@ -598,10 +600,10 @@
     \node[draw=errRed, thick, fill=redTint, rounded corners=2pt, inner sep=6pt, fit=(p1h)(p1q1)(p1q2)(p1q3)] {};
   \end{scope}
 
-  \node[font=\small\bfseries, color=okGreen] (p2h) at (3.1, 2.15) {Phase 2: cố định 3 SELECT / request};
+  \node[font=\small\bfseries, color=okGreen] (p2h) at (3.1, 2.15) {Phase 2: tối đa 3 SELECT / request};
   \node[boxDB, text width=4.9cm, below=0.14cm of p2h] (p2q1) {1. \texttt{findPageIds(..., Pageable)}\\Chỉ lấy tối đa 20 \texttt{o.id} bằng \texttt{LIMIT}};
   \node[boxOk, text width=4.9cm, below=0.28cm of p2q1] (p2q2) {2. \texttt{findAllWithItemsByIds(ids)}\\\texttt{LEFT JOIN FETCH o.items WHERE o.id IN :ids}};
-  \node[boxDB, text width=4.9cm, below=0.28cm of p2q2] (p2q3) {3. \texttt{countMatching(...)}\\(nếu \texttt{ids} rỗng: bỏ bước 2 $\rightarrow$ còn 2 SQL)};
+  \node[boxDB, text width=4.9cm, below=0.28cm of p2q2] (p2q3) {3. \texttt{countMatching(...)}\\(nếu \texttt{ids} rỗng: bỏ bước 2 $\rightarrow$ chỉ 2 SELECT)};
   \draw[arr] (p2q1) -- (p2q2);
   \draw[arr] (p2q2) -- (p2q3);
   \begin{scope}[on background layer]
@@ -612,7 +614,7 @@
 \vspace{0.2em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Ý nghĩa thiết kế:} Số câu SELECT không tăng theo số đơn trong trang (nhưng chi phí xử lý tổng không phải $O(1)$). Tách hai bước tránh việc \texttt{JOIN FETCH} collection kèm phân trang gây nhân bản dòng và ép phân trang trong bộ nhớ.
+\textbf{Ý nghĩa thiết kế:} Số câu SELECT không tăng theo số đơn trong trang (nhưng chi phí xử lý tổng không phải $O(1)$); trang rỗng chỉ cần 2 truy vấn. Tách hai bước tránh việc \texttt{JOIN FETCH} collection kèm phân trang gây nhân bản dòng và phân trang trong bộ nhớ.
 \end{minipage}
 \end{frame}
 
@@ -678,13 +680,13 @@
 % ============================================================
 \begin{frame}{B1 \& B2: Bộ nhớ đệm Caffeine cho đường đọc}
 \centering
-\begin{tikzpicture}[scale=0.83, transform shape]
-  \node[boxDB, text width=2.15cm] (cli) at (-5.45, 1.0) {\textbf{Client}\\GET /foods\\GET /search};
-  \node[boxA, text width=2.4cm] (svc) at (-2.55, 1.0) {\textbf{FoodService}\\Kiểm tra đọc\\ngoài Tx};
-  \node[boxA, text width=3.0cm] (mc) at (1.95, 1.0) {\textbf{Caffeine Cache}\\Gộp tải cùng \texttt{Key}\\qua \texttt{cache.get()}};
-  \node[boxOk, text width=2.3cm] (hit) at (5.40, 1.85) {\textbf{Cache Hit}\\Trả \texttt{List<FoodDto>}};
-  \node[boxWait, text width=2.3cm] (miss) at (5.40, -0.05) {\textbf{Cache Miss}\\Xuống DB tải 1 lần};
-  \node[boxDB, text width=4.9cm] (db) at (1.95, -1.30) {\textbf{FoodRepository / MySQL}\\(nếu đang mở Tx: bỏ qua cache, đọc DB)};
+\begin{tikzpicture}[scale=0.86, transform shape]
+  \node[boxDB, text width=2.45cm] (cli) at (-5.05, 1.05) {\textbf{Client}\\{\scriptsize\texttt{GET /api/foods}}\\{\scriptsize\texttt{GET /api/foods/search}}};
+  \node[boxA, text width=2.2cm] (svc) at (-2.15, 1.05) {\textbf{FoodService}\\Kiểm tra đọc\\ngoài Tx};
+  \node[boxA, text width=2.95cm] (mc) at (1.85, 1.05) {\textbf{Caffeine Cache}\\Gộp tải cùng \texttt{Key}\\qua \texttt{cache.get()}};
+  \node[boxOk, text width=2.3cm] (hit) at (5.10, 1.90) {\textbf{Cache Hit}\\Trả \texttt{List<FoodDto>}};
+  \node[boxWait, text width=2.3cm] (miss) at (5.10, -0.05) {\textbf{Cache Miss}\\Xuống DB tải 1 lần};
+  \node[boxDB, text width=4.9cm] (db) at (1.85, -1.35) {\textbf{FoodRepository / MySQL}\\(nếu đang mở Tx: bỏ qua cache, đọc DB)};
 
   \draw[arr] (cli) -- (svc);
   \draw[arrA] (svc) -- node[above, font=\scriptsize]{Không Tx} (mc);
@@ -692,10 +694,10 @@
   \draw[arrWait] (mc.south east) -- (miss.west);
   \draw[arr] (svc.south) |- node[left, font=\scriptsize, pos=0.25]{Có Tx} (db.west);
   \draw[arr] (miss.south) |- (db.east);
-  \draw[arrDash] (db.north) -- node[right, font=\scriptsize]{Lưu \texttt{List.copyOf}} (mc.south);
+  \draw[arrDash] (db.north) -- node[left, font=\scriptsize, xshift=-2pt]{Lưu \texttt{List.copyOf}} (mc.south);
 \end{tikzpicture}
 
-\vspace{0.22em}
+\vspace{0.18em}
 \begin{minipage}{0.96\linewidth}
 \centering\footnotesize
 \setlength{\tabcolsep}{6pt}
@@ -717,13 +719,13 @@
 % Page 15: Generation Cache & After Commit
 % ============================================================
 \begin{frame}{Cơ chế Generation và vô hiệu hóa sau commit}
-\exbadge \hspace{0.3em} {\footnotesize Mỗi biến động món/tồn kho chỉ tăng biến đếm \texttt{generation} sau khi transaction commit thành công.}
+\exbadge \hspace{0.3em} {\footnotesize Trong một giao dịch ghi, \texttt{generation} tăng \textbf{một lần} sau commit thành công (không tăng theo từng món).}
 
-\vspace{0.2em}
+\vspace{0.18em}
 \centering
-\begin{tikzpicture}[scale=0.87, transform shape]
+\begin{tikzpicture}[scale=0.90, transform shape]
   % Left: Before commit
-  \node[boxOk, text width=3.2cm, minimum height=1.85cm] (pre) at (-4.35, 0.85) {
+  \node[boxOk, text width=3.2cm, minimum height=1.85cm] (pre) at (-4.25, 0.90) {
     \textbf{Trước commit}\\[4pt]
     \texttt{generation = 0}\\
     \texttt{Key(0, categoryId)}\\
@@ -731,17 +733,17 @@
   };
 
   % Center: Write transaction
-  \node[boxA, text width=3.3cm] (wr) at (0, 1.55) {
+  \node[boxA, text width=3.3cm] (wr) at (0, 1.65) {
     \textbf{Giao dịch ghi}\\
     Trừ kho \texttt{10 $\to$ 9}\\
     (Checkout / Admin)
   };
-  \node[boxOk, text width=2.45cm] (cm) at (-1.35, -0.35) {
+  \node[boxOk, text width=2.45cm] (cm) at (-1.35, -0.30) {
     \textbf{COMMIT}\\
     Tồn DB = \textbf{9}\\
     \texttt{gen: 0 $\to$ 1}
   };
-  \node[boxWait, text width=2.25cm] (rb) at (1.45, -0.35) {
+  \node[boxWait, text width=2.25cm] (rb) at (1.40, -0.30) {
     \textbf{ROLLBACK}\\
     Không tăng\\
     giữ \texttt{gen = 0}
@@ -750,24 +752,24 @@
   \draw[arrDash] (wr.south) -- (rb.north);
 
   % Right: After commit
-  \node[boxB, text width=3.3cm, minimum height=1.85cm] (post) at (4.35, 0.85) {
+  \node[boxB, text width=3.25cm, minimum height=1.85cm] (post) at (4.25, 0.90) {
     \textbf{Sau commit}\\[4pt]
     Request mới dùng\\
     \texttt{Key(1, categoryId)}\\
     Miss $\rightarrow$ tải tồn \textbf{9}
   };
-  \draw[arrOk] (cm.south) |- (4.35, -1.15) -- (post.south);
+  \draw[arrOk] (cm.south) |- (4.25, -1.15) -- (post.south);
 
   % Bottom left note on stale loader
-  \node[boxDB, text width=3.2cm] (late) at (-4.35, -1.35) {
+  \node[boxDB, text width=3.2cm] (late) at (-4.25, -1.35) {
     Loader cũ (\texttt{Key(0,...)}) về muộn\\chỉ ghi vào \texttt{gen = 0}, không bẩn \texttt{gen = 1}
   };
 \end{tikzpicture}
 
-\vspace{0.18em}
+\vspace{0.16em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Giới hạn trung thực:} Entry \texttt{gen = 0} \textbf{không bị xóa ngay lập tức} (tự hết hạn theo TTL hoặc bị loại khi đầy); request đang chạy song song không tự nhận dữ liệu mới tức thì.
+\textbf{Giới hạn trung thực:} Entry \texttt{gen = 0} \textbf{không bị xóa ngay lập tức} (hết hạn theo TTL hoặc đầy kích thước); request đang chạy song song không nhận dữ liệu mới tức thì.
 \end{minipage}
 \end{frame}
 
@@ -864,25 +866,25 @@
 
 \vspace{0.18em}
 \centering
-\begin{tikzpicture}[scale=0.84, transform shape]
-  \node[boxDB, text width=2.2cm] at (-4.9, 2.25) {\textbf{Admin}};
-  \node[boxA, text width=3.3cm] at (-1.45, 2.25) {\textbf{FoodController / Service}};
-  \node[boxDB, text width=3.05cm] at (2.35, 2.25) {\textbf{MySQL \texttt{foods}}};
-  \node[boxWait, text width=2.2cm] at (5.6, 2.25) {\textbf{Khách hàng}};
+\begin{tikzpicture}[scale=0.86, transform shape]
+  \node[boxDB, text width=2.1cm] at (-4.70, 2.25) {\textbf{Admin}};
+  \node[boxA, text width=3.25cm] at (-1.30, 2.25) {\textbf{FoodController / Service}};
+  \node[boxDB, text width=2.95cm] at (2.30, 2.25) {\textbf{MySQL \texttt{foods}}};
+  \node[boxWait, text width=2.1cm] at (5.40, 2.25) {\textbf{Khách hàng}};
 
-  \node[boxB, text width=2.2cm] (ad1) at (-4.9, 1.38) {1. Mở form sửa\\\texttt{GET /foods/1}};
-  \node[boxDB, text width=3.05cm] (db1) at (2.35, 1.38) {\texttt{stock=10, version=5}\\Trả \texttt{ETag: "5"}};
+  \node[boxB, text width=2.1cm] (ad1) at (-4.70, 1.38) {1. Mở form sửa\\\scriptsize\texttt{GET /api/foods/1}};
+  \node[boxDB, text width=2.95cm] (db1) at (2.30, 1.38) {\texttt{stock=10, version=5}\\Trả \texttt{ETag: "5"}};
   \draw[arrB] (ad1) -- (db1);
 
-  \node[boxWait, text width=2.2cm] (cu1) at (5.6, 0.20) {2. Checkout 3 suất\\(chạy xen giữa)};
-  \node[boxOk, text width=3.05cm] (db2) at (2.35, 0.20) {\scriptsize\texttt{decrementStockAtomic}\\\footnotesize\texttt{stock=7, version=6}};
+  \node[boxWait, text width=2.1cm] (cu1) at (5.40, 0.20) {2. Checkout 3 suất\\(chạy xen giữa)};
+  \node[boxOk, text width=2.95cm] (db2) at (2.30, 0.20) {\scriptsize\texttt{decrementStockAtomic}\\\footnotesize\texttt{stock=7, version=6}};
   \draw[arr] (cu1) -- (db2);
   \draw[arr] (db1) -- (db2);
 
-  \node[boxB, text width=2.2cm] (ad2) at (-4.9, -0.82) {3. Gửi form cũ\\\texttt{If-Match: "5"}};
-  \node[boxA, text width=3.3cm] (sv2) at (-1.45, -0.82) {\texttt{updateFood} khóa dòng\\(\texttt{findByIdForUpdate}), \texttt{6 != 5}};
-  \node[boxErr, text width=3.3cm] (er2) at (-1.45, -2.02) {Từ chối: \textbf{409}\\\texttt{CONCURRENCY\_CONFLICT}};
-  \node[boxDB, text width=3.05cm] (db3) at (2.35, -2.02) {Giữ nguyên \texttt{stock=7}\\\texttt{version=6}};
+  \node[boxB, text width=2.1cm] (ad2) at (-4.70, -0.82) {3. Gửi form cũ\\\texttt{If-Match: "5"}};
+  \node[boxA, text width=3.35cm, inner sep=5pt] (sv2) at (-1.30, -0.82) {\texttt{updateFood} khóa dòng\\(\texttt{findByIdForUpdate})\\\texttt{6 != 5}};
+  \node[boxErr, text width=3.35cm] (er2) at (-1.30, -2.25) {Từ chối: \textbf{409}\\\texttt{CONCURRENCY\_CONFLICT}};
+  \node[boxDB, text width=2.95cm] (db3) at (2.30, -2.25) {Giữ nguyên \texttt{stock=7}\\\texttt{version=6}};
 
   \draw[arrB] (ad2) -- (sv2);
   \draw[arrA] (sv2.east) -- (db2.south west);
@@ -893,7 +895,7 @@
 \vspace{0.18em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Hợp đồng \texttt{PUT /api/foods/\{id\}} (\texttt{FoodService.updateFood}):} thiếu version $\rightarrow$ \textbf{428}; version không khớp $\rightarrow$ \textbf{409}; version khớp $\rightarrow$ tiếp tục cập nhật và tăng \texttt{version}.
+\textbf{Hợp đồng \texttt{PUT /api/foods/\{id\}} (\texttt{FoodService.updateFood}):} thiếu version $\rightarrow$ \textbf{428} (\texttt{VERSION\_PRECONDITION\_REQUIRED}); lệch $\rightarrow$ \textbf{409} (\texttt{CONCURRENCY\_CONFLICT}); khớp $\rightarrow$ tiếp tục xử lý yêu cầu cập nhật.
 \end{minipage}
 \end{frame}
 
@@ -917,7 +919,7 @@
 \begin{columns}[T, onlytextwidth]
 \begin{column}{0.32\textwidth}
   \begin{tikzpicture}
-    \node[boxA, text width=3.45cm, minimum height=2.25cm, align=left, inner sep=5pt] {
+    \node[boxA, text width=3.45cm, minimum height=2.95cm, align=left, inner sep=5pt] {
       \textbf{3 cột \texttt{version}}\\[4pt]
       \footnotesize Kiểm soát xung đột cập nhật ở thực thể món ăn, đơn hàng và chi tiết giỏ.
     };
@@ -925,7 +927,7 @@
 \end{column}
 \begin{column}{0.32\textwidth}
   \begin{tikzpicture}
-    \node[boxA, text width=3.45cm, minimum height=2.25cm, align=left, inner sep=5pt] {
+    \node[boxA, text width=3.45cm, minimum height=2.95cm, align=left, inner sep=5pt] {
       \textbf{5 ràng buộc \texttt{CHECK}}\\[4pt]
       \footnotesize Chặn tồn kho, số lượng và giá không hợp lệ ở tầng cuối DB (không thay khóa đồng thời).
     };
@@ -933,9 +935,9 @@
 \end{column}
 \begin{column}{0.32\textwidth}
   \begin{tikzpicture}
-    \node[boxA, text width=3.45cm, minimum height=2.25cm, align=left, inner sep=5pt] {
+    \node[boxA, text width=3.45cm, minimum height=2.95cm, align=left, inner sep=5pt] {
       \textbf{3 composite index}\\[4pt]
-      \footnotesize Hỗ trợ lọc và sắp xếp thường gặp; MySQL tự chọn kế hoạch thực thi, không tăng tốc \texttt{LIKE '\%q\%'}.
+      \footnotesize Hỗ trợ truy vấn lọc và sắp xếp, nhưng hiệu quả phụ thuộc kế hoạch thực thi (không mặc định loại bỏ filesort, không tăng tốc \texttt{LIKE '\%q\%'}).
     };
   \end{tikzpicture}
 \end{column}
@@ -947,34 +949,35 @@
 % ============================================================
 \begin{frame}{Bảo vệ API đầu vào và khả năng truy vết}
 \centering
-\begin{tikzpicture}[scale=0.77, transform shape]
-  % Main horizontal request flow
-  \node[boxDB, text width=1.4cm, minimum height=1.25cm] (cli) at (-6.0, 0.85) {\textbf{Client}};
-  \node[boxA, text width=2.45cm, minimum height=1.25cm] (cid) at (-3.5, 0.85) {\texttt{CorrelationId}\\Gắn ID vào header \& MDC};
-  \node[boxB, text width=2.55cm, minimum height=1.25cm] (lim) at (-0.35, 0.85) {\texttt{LoginIpFilter}\\(\texttt{/api/auth/*})\\Rate limit $\rightarrow$ \textbf{429}};
-  \node[boxB, text width=2.55cm, minimum height=1.25cm] (adv) at (2.8, 0.85) {\texttt{AuthJsonAdvice}\\Strict JSON, body\\$\le 16.384$B $\rightarrow$ \textbf{413}};
-  \node[boxDB, text width=2.25cm, minimum height=1.25cm] (ctl) at (5.75, 0.85) {\textbf{Controller /}\\\textbf{Service}};
+\begin{tikzpicture}[scale=0.80, transform shape]
+  % Request entry (every request passes CorrelationIdFilter)
+  \node[boxDB, text width=1.15cm, minimum height=1.2cm] (cli) at (-5.50, 1.15) {\textbf{Client}};
+  \node[boxA, text width=2.95cm, minimum height=1.2cm] (cid) at (-2.95, 1.15) {\texttt{CorrelationIdFilter}\\Gắn ID vào\\header \& MDC};
+
+  % Top branch: Auth endpoints only
+  \node[boxB, text width=3.45cm, minimum height=1.2cm] (lim) at (0.65, 2.15) {\texttt{LoginIpFilter}\\{\scriptsize\texttt{POST /api/auth/register}\\\texttt{POST /api/auth/token}}\\Rate limit IP $\rightarrow$ \textbf{429}};
+  \node[boxB, text width=3.35cm, minimum height=1.2cm] (adv) at (4.65, 2.15) {\texttt{AuthJsonAdvice}\\$\to$ \texttt{AuthController}\\Strict JSON, body $\le 16.384$B,\\rate limit email};
+
+  % Middle branch: Other APIs bypass LoginIpFilter & AuthJsonAdvice
+  \node[boxDB, text width=3.45cm, minimum height=1.2cm] (oth) at (0.65, 0.15) {\textbf{Các API khác}\\(Không qua \texttt{LoginIpFilter}\\và \texttt{AuthJsonAdvice})};
+
+  % Bottom dashed error handlers (only when exception occurs)
+  \node[boxErr, text width=4.05cm, minimum height=1.15cm] (ge) at (0.25, -1.75) {\textbf{\texttt{GlobalErrors}} (khi có ngoại lệ)\\\scriptsize \textbf{413} vượt body, \textbf{400} JSON, \textbf{409} DB/đồng thời};
+  \node[boxWait, text width=3.35cm, minimum height=1.15cm] (ae) at (4.65, -1.75) {\textbf{\texttt{AuthErrors}} (khi lỗi Auth)\\\scriptsize \textbf{429} email, \textbf{401/403/400}, \textbf{409} trùng TK};
 
   \draw[arr] (cli) -- (cid);
-  \draw[arr] (cid) -- (lim);
-  \draw[arr] (lim) -- (adv);
-  \draw[arr] (adv) -- (ctl);
-
-  % Separate error-only branch below (dashed)
-  \node[boxErr, text width=6.1cm] (ge) at (1.3, -1.35) {
-    \textbf{\texttt{GlobalErrors} (chỉ chạy khi phát sinh ngoại lệ)}\\
-    \footnotesize Chuẩn hóa 409/400/413/429, ghi log kèm \texttt{X-Correlation-Id}
-  };
-  \draw[arrDash] (ctl.south) |- node[right, font=\scriptsize, pos=0.25]{Khi có lỗi} (ge.east);
-  \draw[arrDash] (adv.south) -- (adv.south |- ge.north);
+  \draw[arrB] (cid.east) -- ++(0.25, 0) |- (lim.west);
+  \draw[arrB] (lim) -- (adv);
+  \draw[arr] (cid.east) -- ++(0.25, 0) |- (oth.west);
+  \draw[arrDash] (oth.south) -- ([xshift=0.40cm]ge.north);
+  \draw[arrDash] (adv.south) -- node[right, font=\scriptsize, pos=0.65]{Lỗi Auth} (ae.north);
+  \draw[arrDash] (adv.south |- 0, -0.82) -- ([xshift=1.30cm]ge.north |- 0, -0.82) -- ([xshift=1.30cm]ge.north);
 \end{tikzpicture}
 
-\vspace{0.3em}
+\vspace{0.18em}
 \begin{minipage}{0.96\linewidth}
-\begin{itemize}\footnotesize
-  \item \textbf{Bằng chứng kiểm thử:} Bộ test bảo mật xác nhận trả \textbf{429} khi vượt ngưỡng đăng ký theo IP (mặc định 30/900s) và \textbf{413} khi vượt 16.384 byte.
-  \item \textbf{Giới hạn trung thực:} \texttt{LoginRateLimiter} lưu trên RAM 1 JVM và đọc \texttt{getRemoteAddr()} (bỏ qua \texttt{X-Forwarded-For}); trên Kaggle, hạn mức login được nâng lên \texttt{1.000.000} để đo thông lượng; Correlation ID phục vụ truy vết, không phải xác thực.
-\end{itemize}
+\footnotesize
+\textbf{Giới hạn trung thực:} \texttt{LoginRateLimiter} lưu trên RAM 1 JVM và đọc \texttt{getRemoteAddr()} (bỏ qua \texttt{X-Forwarded-For}); trên Kaggle, hạn mức đăng nhập được nới lên \texttt{1.000.000}. Correlation ID chỉ phục vụ truy vết.
 \end{minipage}
 \end{frame}
 
@@ -999,15 +1002,17 @@
 \begin{column}{0.48\textwidth}
   \begin{tikzpicture}
     \node[boxDB, text width=5.2cm, align=left, inner sep=6pt] (env) {
-      \textbf{1. Môi trường cố định (14/12/2026)}\\[4pt]
+      \textbf{1. Môi trường Kaggle cố định (14/12/2026)}\\[4pt]
       \footnotesize
-      $\bullet$ \textbf{Phần cứng:} Kaggle CPU 4 vCPU Xeon 2,20 GHz, 32 GB RAM.\\
-      $\bullet$ \textbf{Nền tảng:} OpenJDK 21, MySQL \texttt{8.0.46}, k6 \texttt{v0.56.0}.\\
-      $\bullet$ \textbf{Cấu hình chung:} \texttt{-Xms2g -Xmx6g}, Hikari 50, Tomcat 200, BCrypt cost 10, \texttt{open-in-view=false}, nới giới hạn đăng nhập.
+      $\bullet$ \textbf{Phần cứng:} 4 vCPU Intel Xeon 2,20 GHz, 32 GB RAM, Ubuntu 24.04.5.\\
+      $\bullet$ \textbf{Nền tảng:} OpenJDK \texttt{21.0.13.1}, MySQL \texttt{8.0.46}, k6 \texttt{v0.56.0}.\\
+      $\bullet$ \textbf{Cấu hình chung:} \texttt{-Xms2g -Xmx6g}, Hikari 50, Tomcat 200, BCrypt cost 10, \texttt{open-in-view=false}, nới hạn mức đăng nhập lên \texttt{1.000.000}.
     };
-    \node[boxWait, text width=5.2cm, align=left, inner sep=6pt, below=0.25cm of env] (lim) {
-      \textbf{2. Giới hạn phép đo}\\[3pt]
-      \footnotesize Mỗi kịch bản chỉ chạy \textbf{1 lượt} trên mỗi phiên bản, nên chưa đánh giá được dao động thống kê qua nhiều lần lặp.
+    \node[boxWait, text width=5.2cm, align=left, inner sep=6pt, below=0.22cm of env] (lim) {
+      \textbf{2. Giới hạn phép đo \& môi trường DB}\\[3pt]
+      \footnotesize
+      $\bullet$ Mỗi kịch bản chỉ chạy \textbf{1 lượt/phiên bản}.\\
+      $\bullet$ Tách biệt \textbf{Kaggle MySQL 8.0.46}, \textbf{Docker trước V4 MySQL 8.4} và \textbf{local V4 MySQL 9.4}.
     };
   \end{tikzpicture}
 \end{column}
@@ -1197,51 +1202,30 @@
 \end{frame}
 
 % ============================================================
-% Page 25: V4 Results Summary (No dense 10-row table)
-% ============================================================
-\begin{frame}{Tổng hợp kết quả V4 trên Kaggle (14/12/2026)}
-\centering
-\begin{tikzpicture}[node distance=0.28cm]
-  \node[boxOk, text width=11.0cm, align=left, inner sep=6pt] (g1) {
-    \textbf{\normalsize 1. Nhóm kịch bản đạt threshold: 6 / 9 kịch bản có ngưỡng}\\[3pt]
-    \footnotesize
-    $\bullet$ Đọc thực đơn (\textbf{B1}), tìm kiếm (\textbf{B2}), đăng nhập (\textbf{B3}), danh sách đơn (\textbf{B5}).\\
-    $\bullet$ Giỏ hàng phân tán (\textbf{B4-D}: 11.762/11.762 khớp) và đặt--hủy đồng thời (\textbf{B7-W}: 3.156 chu kỳ sạch).
-  };
-
-  \node[boxErr, text width=11.0cm, align=left, inner sep=6pt, below=of g1] (g2) {
-    \textbf{\normalsize 2. Nhóm kịch bản chưa đạt threshold: 3 / 9 kịch bản có ngưỡng}\\[3pt]
-    \footnotesize
-    $\bullet$ \textbf{B0} (vượt ngưỡng P95 500 ms), \textbf{B4} (hotspot 3 tài khoản vượt P95 300 ms), \textbf{B7} (P95 đạt, P99 vượt 2.500 ms).
-  };
-
-  \node[boxDB, text width=11.0cm, align=left, inner sep=6pt, below=of g2] (g3) {
-    \textbf{\normalsize 3. Đánh giá tính đúng đắn riêng (\textbf{B6} -- không đặt threshold hiệu năng)}\\[3pt]
-    \footnotesize
-    $\bullet$ Đối soát tồn kho khớp chính xác \textbf{275 / 275 suất} (tồn cuối + đã bán = tồn đầu), \textbf{0 phản hồi 5xx} khi đặt đơn.
-  };
-\end{tikzpicture}
-
-\vspace{0.3em}
-\begin{minipage}{0.96\linewidth}
-\footnotesize
-\textbf{Kiểm thử cục bộ V4 ngày 14/12/2026 (MySQL 9.4):} \texttt{126/126} Maven tests (gồm \texttt{C01--C13}, ArchUnit, migration) và \texttt{211/211} API checks đạt (máy kiểm thử thiếu Docker nên chưa chạy lại trên Testcontainers MySQL 8.4).
-\end{minipage}
-\end{frame}
-
-% ============================================================
 % SECTION 5: Trade-offs, Limitations & Decision
 % ============================================================
 \section{Đánh đổi, giới hạn và quyết định nộp bài}
 
 % ============================================================
-% Page 26: Trade-offs & Limitations
+% Page 25: Combined V4 Results, Trade-offs & Limitations
 % ============================================================
-\begin{frame}{Đánh đổi hiệu năng và giới hạn của V4}
+\begin{frame}{Tổng hợp kết quả, đánh đổi và giới hạn của V4}
 \centering
-\textbf{Ba threshold chưa đạt của V4 trên Kaggle (14/12/2026)}\\[0.25em]
-{\small
-\renewcommand{\arraystretch}{1.22}
+\begin{tikzpicture}
+  \node[boxOk, text width=5.65cm, minimum height=1.55cm, align=left, inner sep=5pt, anchor=west] (ok) at (-5.65, 0) {
+    \textbf{Đạt 6 / 9 threshold Kaggle (14/12/2026):}\\
+    {\footnotesize \texttt{B1}, \texttt{B2}, \texttt{B3}, \texttt{B5}, \texttt{B4-D} (11.762/11.762), \texttt{B7-W} (3.156 sạch)}
+  };
+  \node[boxDB, text width=4.70cm, minimum height=1.55cm, align=left, inner sep=5pt, anchor=east] (b6) at (5.65, 0) {
+    \textbf{B6 (đánh giá riêng, không ngưỡng):}\\
+    {\footnotesize Đối soát \textbf{275/275} suất, \textbf{0} phản hồi \texttt{5xx}}
+  };
+\end{tikzpicture}
+
+\vspace{0.25em}
+\textbf{\footnotesize Ba threshold chưa đạt (3 / 9 kịch bản):}\\[0.15em]
+{\footnotesize
+\renewcommand{\arraystretch}{1.15}
 \begin{tabular}{llcc}
   \toprule
   \textbf{Kịch bản} & \textbf{Chỉ số} & \textbf{Kết quả V4} & \textbf{Ngưỡng k6} \\
@@ -1253,41 +1237,40 @@
 \end{tabular}
 }
 
-\vspace{0.45em}
+\vspace{0.3em}
 \begin{minipage}{0.96\linewidth}
-\textbf{Các giới hạn kiến trúc còn tồn tại:}
 \begin{itemize}\footnotesize
-  \item \textbf{Hotspot tài khoản và chi phí đồng bộ:} Ưu tiên bảo toàn số lượng khiến các request cùng tài khoản phải xếp hàng chờ khóa dòng \texttt{users(id)}.
-  \item \textbf{Trạng thái nội bộ 1 JVM:} \texttt{CaffeineMenuCache} và \texttt{LoginRateLimiter} chưa đồng bộ khi chạy nhiều instance (rate limiter chỉ đọc \texttt{getRemoteAddr()}).
-  \item \textbf{Phạm vi chưa triển khai \& kiểm chứng:} \texttt{Idempotency-Key} đang hoãn (\texttt{ADR-004}); bộ test V4 chưa chạy lại trên Docker MySQL 8.4 và chưa đánh giá trên production.
+  \item \textbf{Hotspot \& đồng bộ:} Ưu tiên đúng dữ liệu làm thao tác cùng tài khoản phải chờ khóa \texttt{users(id)}.
+  \item \textbf{Trạng thái 1 JVM \& hoãn \texttt{Idempotency-Key}:} \texttt{CaffeineMenuCache} và \texttt{LoginRateLimiter} nội bộ JVM (chỉ đọc \texttt{getRemoteAddr()}); \texttt{Idempotency-Key} đang hoãn (\texttt{ADR-004}).
+  \item \textbf{Kiểm thử cục bộ V4:} \texttt{PHASE2\_TEST\_REPORT.md} ghi nhận \texttt{126/126} Maven và \texttt{211/211} API checks trên MySQL \texttt{9.4}, nhưng chưa có log gốc riêng của V4 trong repo và chưa chạy lại trên Docker MySQL \texttt{8.4}.
 \end{itemize}
 \end{minipage}
 \end{frame}
 
 % ============================================================
-% Page 27: Conclusion - Choosing V4
+% Page 26: Conclusion - Choosing V4
 % ============================================================
 \begin{frame}{Quyết định chọn V4 để nộp bài}
 \centering
 \begin{tikzpicture}[node distance=0.30cm]
   \node[boxOk, text width=11.0cm, align=left, inner sep=7pt] (r1) {
-    \textbf{\normalsize 1. Bảo toàn tính đúng đắn trong phạm vi kiểm thử}\\[3pt]
-    \footnotesize Không mất cập nhật giỏ ở B4 (\texttt{4.802/4.802}), không bán vượt kho ở B6 (\texttt{275/275}, 0 lỗi \texttt{5xx}), hoàn kho đúng ở B7-W (\texttt{3.156} chu kỳ) và đạt \texttt{C01--C13}.
+    \textbf{\normalsize 1. Bảo toàn tính đúng đắn trong phạm vi kiểm thử}\\[2pt]
+    \footnotesize B4 khớp \texttt{4.802/4.802}, B6 khớp \texttt{275/275} (\texttt{0} lỗi \texttt{5xx}), B7-W đạt \texttt{3.156} chu kỳ đặt/hủy sạch.
   };
   \node[boxA, text width=11.0cm, align=left, inner sep=7pt, below=of r1] (r2) {
-    \textbf{\normalsize 2. Giữ cải tiến cache có hiệu quả thực nghiệm}\\[3pt]
-    \footnotesize So với V2, Caffeine Cache giúp B1 và B2 tăng thông lượng rõ rệt (\texttt{+86,9\%} và \texttt{+62,9\%}), giảm sâu độ trễ P95 và giảm tổng \texttt{SELECT} xuống còn 4 và 33 câu.
+    \textbf{\normalsize 2. Giữ cải tiến Caffeine Cache có hiệu quả thực nghiệm}\\[2pt]
+    \footnotesize So với V2, B1 và B2 tăng thông lượng rõ rệt (\texttt{+86,9\%} và \texttt{+62,9\%}), tổng \texttt{SELECT} giảm xuống 4 và 33 câu.
   };
   \node[boxOk, text width=11.0cm, align=left, inner sep=7pt, below=of r2] (r3) {
-    \textbf{\normalsize 3. Loại bỏ thay đổi luồng giỏ V3 gây hồi quy quan sát được}\\[3pt]
-    \footnotesize Khôi phục \texttt{CartService} và \texttt{CartRepository} của V2 đưa lượt chờ khóa dòng B4-D từ \texttt{29.717} về \texttt{0} và xóa 2 dòng log deadlock ở B7-W.
+    \textbf{\normalsize 3. Rút bỏ thay đổi luồng giỏ V3 gây hồi quy quan sát được}\\[2pt]
+    \footnotesize Khôi phục giỏ V2 đưa B4-D về \texttt{0} lượt chờ khóa dòng; B7-W không còn ghi nhận dòng log báo deadlock trong lần chạy V4.
   };
 \end{tikzpicture}
 
 \vspace{0.35em}
 \begin{minipage}{0.96\linewidth}
 \footnotesize
-\textbf{Kết luận:} \textbf{V4 không phải phiên bản nhanh nhất ở mọi kịch bản} và vẫn còn 3/9 threshold chưa đạt (\texttt{B0}, \texttt{B4}, \texttt{B7}), nhưng là lựa chọn cân bằng nhất giữa tính đúng đắn và hiệu năng thực tế trong phiên đối chứng 14/12/2026.
+\textbf{Kết luận:} Đây là lựa chọn dựa trên ưu tiên của nhóm và kết quả thực nghiệm 14/12/2026 (không khẳng định V4 tối ưu toàn cục; V4 không nhanh nhất ở mọi kịch bản và vẫn còn 3/9 threshold chưa đạt).
 \end{minipage}
 \end{frame}
 
