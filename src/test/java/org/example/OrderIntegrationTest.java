@@ -55,10 +55,13 @@ class OrderIntegrationTest {
 
     @Autowired JdbcTemplate db;
     @Autowired OrderService service;
+    @Autowired org.example.service.FoodService menu;
+    @Autowired org.example.service.MenuCache cache;
     @Autowired TransactionTemplate transactions;
     @MockitoSpyBean CartService carts;
 
     @BeforeEach void seed() {
+        cache.invalidateAfterCommit();
         for (String table : List.of("order_items", "orders", "cart_items", "carts", "foods", "categories", "users"))
             db.update("DELETE FROM " + table);
         new ResourceDatabasePopulator(new ClassPathResource("db/seed.sql"))
@@ -67,6 +70,32 @@ class OrderIntegrationTest {
 
     private CartService cartTarget() {
         return AopTestUtils.getUltimateTargetObject(carts);
+    }
+
+    @Test void menuFollowsCommittedReservationsAndRefundsOnly() {
+        var before = menu.getActiveFoods(null);
+        transactions.executeWithoutResult(tx -> {
+            menu.reserveStock(1, 1);
+            assertNotEquals(before, menu.getActiveFoods(null));
+            tx.setRollbackOnly();
+        });
+        assertSame(before, menu.getActiveFoods(null));
+        var order = service.create(CUSTOMER, dineIn());
+        assertNotEquals(before, menu.getActiveFoods(null));
+        service.cancel(CUSTOMER, order.id());
+        assertEquals(before.stream().map(org.example.dto.FoodDto::stockQuantity).toList(),
+                menu.getActiveFoods(null).stream().map(org.example.dto.FoodDto::stockQuantity).toList());
+    }
+
+    @Test void atomicAddReturnsUpdatedCartAndRejectsOverflow() {
+        var add = new org.example.dto.AddToCartRequest(1L, 2);
+        var first = carts.addToCart(CUSTOMER, add);
+        var second = carts.addToCart(CUSTOMER, add);
+        assertEquals(first.items().getFirst().quantity() + 2, second.items().getFirst().quantity());
+        assertEquals(second, carts.getCart(CUSTOMER));
+        assertCode("VALIDATION_ERROR", () -> carts.addToCart(CUSTOMER,
+                new org.example.dto.AddToCartRequest(1L, Integer.MAX_VALUE)));
+        assertEquals(second, carts.getCart(CUSTOMER));
     }
 
     @Test void checkoutPersistsSnapshotsUpdatesStockAndClearsCart() {

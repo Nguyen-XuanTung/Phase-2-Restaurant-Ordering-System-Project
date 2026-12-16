@@ -1,0 +1,25 @@
+
+     ✓ GET /api/foods status is 200
+     ✓ GET /api/foods has items
+
+     checks.........................: 100.00% 143994 out of 143994
+     data_received..................: 266 MB  3.3 MB/s
+     data_sent......................: 6.4 MB  80 kB/s
+     http_req_blocked...............: avg=659.8µs  min=2.76µs  med=6.93µs   max=691.64ms p(90)=10.82µs  p(95)=16.97µs  p(99)=7.17ms  
+     http_req_connecting............: avg=529.11µs min=0s      med=0s       max=486.33ms p(90)=0s       p(95)=0s       p(99)=927.75µs
+   ✗ http_req_duration..............: avg=78.26ms  min=2.15ms  med=56.15ms  max=1.09s    p(90)=165.47ms p(95)=223.99ms p(99)=395.29ms
+       { expected_response:true }...: avg=78.26ms  min=2.15ms  med=56.15ms  max=1.09s    p(90)=165.47ms p(95)=223.99ms p(99)=395.29ms
+   ✓ http_req_failed................: 0.00%   0 out of 71997
+     http_req_receiving.............: avg=13.76ms  min=19.3µs  med=66.16µs  max=911.08ms p(90)=35.18ms  p(95)=85.15ms  p(99)=232.16ms
+     http_req_sending...............: avg=4.02ms   min=6.85µs  med=17.53µs  max=541.8ms  p(90)=265.92µs p(95)=10.53ms  p(99)=117.33ms
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=60.48ms  min=1.97ms  med=49ms     max=367.59ms p(90)=128.02ms p(95)=155.95ms p(99)=205.72ms
+     http_reqs......................: 71997   899.33981/s
+     iteration_duration.............: avg=153.22ms min=53.13ms med=126.88ms max=1.3s     p(90)=265.63ms p(95)=342.98ms p(99)=540.78ms
+     iterations.....................: 71997   899.33981/s
+     vus............................: 6       min=5                max=298
+     vus_max........................: 300     min=300              max=300
+
+
+--- STDERR ---
+time="2026-12-14T03:42:00Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

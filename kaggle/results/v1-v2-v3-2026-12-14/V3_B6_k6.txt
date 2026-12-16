@@ -1,0 +1,25 @@
+
+     ✓ POST /api/orders status is 201/400/409
+     ✓ POST /api/orders zero HTTP 5xx
+
+     checkout_conflicts_409.........: 1538    38.07744/s
+     checkout_empty_cart_400........: 4       0.099031/s
+     checkout_success...............: 176     4.357366/s
+     checks.........................: 100.00% 3436 out of 3436
+     data_received..................: 3.3 MB  81 kB/s
+     data_sent......................: 2.5 MB  61 kB/s
+     http_req_blocked...............: avg=18.4µs   min=2.77µs   med=8.47µs   max=2.52ms   p(90)=12.88µs  p(95)=25.87µs  p(99)=362.57µs
+     http_req_connecting............: avg=6.08µs   min=0s       med=0s       max=2.18ms   p(90)=0s       p(95)=0s       p(99)=233.77µs
+     http_req_duration..............: avg=62.73ms  min=5.4ms    med=46.92ms  max=307.06ms p(90)=132.36ms p(95)=157.69ms p(99)=202.55ms
+       { expected_response:true }...: avg=64.4ms   min=16.46ms  med=46.07ms  max=307.06ms p(90)=135.33ms p(95)=166.97ms p(99)=208.78ms
+     http_req_failed................: 44.83%  1542 out of 3439
+     http_req_receiving.............: avg=302.91µs min=33.08µs  med=258.5µs  max=3.52ms   p(90)=505.19µs p(95)=678.06µs p(99)=1.13ms  
+     http_req_sending...............: avg=47.69µs  min=10.93µs  med=39.82µs  max=2.44ms   p(90)=67.98µs  p(95)=84.4µs   p(99)=172.3µs 
+     http_req_tls_handshaking.......: avg=0s       min=0s       med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=62.38ms  min=5.18ms   med=46.6ms   max=306.38ms p(90)=132.02ms p(95)=157.5ms  p(99)=202.29ms
+     http_reqs......................: 3439    85.141949/s
+     iteration_duration.............: avg=226.74ms min=125.45ms med=211.28ms max=431.38ms p(90)=318.17ms p(95)=347.97ms p(99)=382.64ms
+     iterations.....................: 1718    42.533838/s
+     vus............................: 2       min=1            max=19
+     vus_max........................: 20      min=20           max=20
+

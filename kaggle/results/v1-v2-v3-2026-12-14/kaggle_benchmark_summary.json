@@ -1,0 +1,951 @@
+{
+  "V1": {
+    "label": "V1",
+    "jar": "application-phase1.jar",
+    "benchmarks": [
+      {
+        "db_status_delta": {
+          "Com_select": 25580,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B0",
+        "k6_exit_code": 99,
+        "duration_sec": 182.115,
+        "total_reqs": 17053,
+        "rps": 93.79933670711848,
+        "avg_ms": 2358.350517043052,
+        "p50_ms": 1158.650501,
+        "p90_ms": 7716.5834552000015,
+        "p95_ms": 9185.936174,
+        "p99_ms": 10798.962418879999,
+        "max_ms": 12179.039833,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 17052,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 77485,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B1",
+        "k6_exit_code": 99,
+        "duration_sec": 80.283,
+        "total_reqs": 77484,
+        "rps": 968.4669660392875,
+        "avg_ms": 71.30475006349754,
+        "p50_ms": 54.351374,
+        "p90_ms": 147.97495129999993,
+        "p95_ms": 193.3421834499999,
+        "p99_ms": 331.46731936999976,
+        "max_ms": 903.302024,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 154968,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 63882,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B2",
+        "k6_exit_code": 0,
+        "duration_sec": 60.187,
+        "total_reqs": 63881,
+        "rps": 1064.1459278277605,
+        "avg_ms": 32.25966358025093,
+        "p50_ms": 17.683087,
+        "p90_ms": 86.00181,
+        "p95_ms": 104.025597,
+        "p99_ms": 134.5021697999999,
+        "max_ms": 205.059046,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 127762,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 1259,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B3",
+        "k6_exit_code": 0,
+        "duration_sec": 60.112,
+        "total_reqs": 1258,
+        "rps": 20.965571017805768,
+        "avg_ms": 293.49495969316376,
+        "p50_ms": 248.2012335,
+        "p90_ms": 567.9167092,
+        "p95_ms": 625.4863692,
+        "p99_ms": 693.5265465100003,
+        "max_ms": 754.274584,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 2516,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 89461,
+          "Innodb_row_lock_time": 87969,
+          "Innodb_row_lock_waits": 2676
+        },
+        "id": "B4",
+        "k6_exit_code": 0,
+        "duration_sec": 60.499,
+        "total_reqs": 25550,
+        "rps": 423.28144025332,
+        "avg_ms": 56.296228839960676,
+        "p50_ms": 49.5476,
+        "p90_ms": 113.80437180000003,
+        "p95_ms": 137.22788274999996,
+        "p99_ms": 188.24053687999987,
+        "max_ms": 329.430423,
+        "fail_rate_pct": 0.007827788649706457,
+        "checks_passed": 25545,
+        "checks_failed": 2,
+        "cart_audit": {
+          "acknowledged": 12818,
+          "quantity_delta": 9848,
+          "matched": false
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 164789,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B5",
+        "k6_exit_code": 0,
+        "duration_sec": 60.34,
+        "total_reqs": 27648,
+        "rps": 459.18556351301663,
+        "avg_ms": 42.946597591796746,
+        "p50_ms": 28.3236065,
+        "p90_ms": 102.267146,
+        "p95_ms": 124.41877119999995,
+        "p99_ms": 164.27344306999998,
+        "max_ms": 302.68411,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 55292,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 18973,
+          "Innodb_row_lock_time": 12719,
+          "Innodb_row_lock_waits": 570
+        },
+        "id": "B6",
+        "k6_exit_code": 0,
+        "duration_sec": 40.522,
+        "total_reqs": 5339,
+        "rps": 132.1069313241605,
+        "avg_ms": 22.314272857651197,
+        "p50_ms": 20.003724,
+        "p90_ms": 45.162242,
+        "p95_ms": 51.83804039999999,
+        "p99_ms": 70.80998471999999,
+        "max_ms": 126.322804,
+        "fail_rate_pct": 47.98651432852594,
+        "checks_passed": 5304,
+        "checks_failed": 32,
+        "b6_details": {
+          "checkout_success": 115,
+          "checkout_success_rps": 2.838,
+          "checkout_conflicts_409": 2530,
+          "checkout_empty_cart_400": 7,
+          "checkout_deadlocks_5xx": 16,
+          "checkout_errors": 0,
+          "innodb_lock_delta": {
+            "Innodb_row_lock_time": 12719,
+            "Innodb_row_lock_waits": 570
+          }
+        },
+        "b6_conservation": {
+          "neg_stock_count": 0,
+          "total_orders": 123,
+          "expected_total_orders": 123,
+          "orders_count_matched": true,
+          "inventory_conserved": false,
+          "foods_14_to_18": {
+            "14": {
+              "remaining": 59,
+              "sold_new_orders": 23,
+              "total": 82,
+              "expected": 80,
+              "matched": false
+            },
+            "15": {
+              "remaining": 0,
+              "sold_new_orders": 31,
+              "total": 31,
+              "expected": 30,
+              "matched": false
+            },
+            "16": {
+              "remaining": 27,
+              "sold_new_orders": 19,
+              "total": 46,
+              "expected": 45,
+              "matched": false
+            },
+            "17": {
+              "remaining": 42,
+              "sold_new_orders": 28,
+              "total": 70,
+              "expected": 70,
+              "matched": true
+            },
+            "18": {
+              "remaining": 20,
+              "sold_new_orders": 33,
+              "total": 53,
+              "expected": 50,
+              "matched": false
+            }
+          }
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 52308,
+          "Innodb_row_lock_time": 4798,
+          "Innodb_row_lock_waits": 118
+        },
+        "id": "B7",
+        "k6_exit_code": 99,
+        "duration_sec": 90.481,
+        "total_reqs": 32300,
+        "rps": 357.6888757968116,
+        "avg_ms": 195.58767463953546,
+        "p50_ms": 89.31195650000001,
+        "p90_ms": 326.74065010000027,
+        "p95_ms": 577.7689816499998,
+        "p99_ms": 2701.659821979999,
+        "max_ms": 5218.562388,
+        "fail_rate_pct": 0.0030959752321981426,
+        "checks_passed": 32296,
+        "checks_failed": 1
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 90732,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B4-D",
+        "k6_exit_code": 0,
+        "duration_sec": 60.157,
+        "total_reqs": 26003,
+        "rps": 433.2484699083143,
+        "avg_ms": 50.7849118676304,
+        "p50_ms": 46.68335,
+        "p90_ms": 100.1629416,
+        "p95_ms": 119.9275462,
+        "p99_ms": 155.21846509999997,
+        "max_ms": 239.649487,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 26003,
+        "checks_failed": 0,
+        "cart_audit": {
+          "acknowledged": 13021,
+          "quantity_delta": 13021,
+          "matched": true
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 134068,
+          "Innodb_row_lock_time": 395603,
+          "Innodb_row_lock_waits": 6478
+        },
+        "id": "B7-W",
+        "k6_exit_code": 99,
+        "duration_sec": 90.231,
+        "total_reqs": 62357,
+        "rps": 692.6259402518571,
+        "avg_ms": 75.84305026712333,
+        "p50_ms": 50.176419,
+        "p90_ms": 177.71737580000004,
+        "p95_ms": 236.42971459999998,
+        "p99_ms": 381.23824104000045,
+        "max_ms": 798.207102,
+        "fail_rate_pct": 1.2091665731192969,
+        "checks_passed": 61603,
+        "checks_failed": 754,
+        "refund_audit": {
+          "unrestored_foods": 5,
+          "uncancelled_orders": 87,
+          "cancelled_orders": 2101
+        }
+      }
+    ],
+    "n_plus_one": {
+      "warm_requests": 20,
+      "orders_returned": 5,
+      "net_com_select_per_req": 7.0,
+      "net_questions_per_req": 12.0
+    },
+    "b5_pagination_audit": {
+      "passed": true,
+      "checks": {
+        "emp_total_elements_eq_5": true,
+        "emp_disjoint_pages": true,
+        "emp_created_at_desc": true,
+        "cust_ownership_only_4": true,
+        "items_populated": true
+      },
+      "emp_page0_ids": [
+        1008,
+        1001
+      ],
+      "emp_page1_ids": [
+        1002,
+        1003
+      ]
+    }
+  },
+  "V2": {
+    "label": "V2",
+    "jar": "application-phase2.jar",
+    "benchmarks": [
+      {
+        "db_status_delta": {
+          "Com_select": 25292,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B0",
+        "k6_exit_code": 99,
+        "duration_sec": 181.465,
+        "total_reqs": 16861,
+        "rps": 93.04939307214805,
+        "avg_ms": 2369.5940582469016,
+        "p50_ms": 1128.837421,
+        "p90_ms": 7735.118753,
+        "p95_ms": 8931.816622,
+        "p99_ms": 10518.4109518,
+        "max_ms": 12052.544129,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 16860,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 72346,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B1",
+        "k6_exit_code": 99,
+        "duration_sec": 80.329,
+        "total_reqs": 72345,
+        "rps": 904.1392894478137,
+        "avg_ms": 77.81500087053678,
+        "p50_ms": 55.977634,
+        "p90_ms": 164.74209159999998,
+        "p95_ms": 223.89165860000006,
+        "p99_ms": 390.2492013199998,
+        "max_ms": 891.236195,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 144690,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 64326,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B2",
+        "k6_exit_code": 0,
+        "duration_sec": 60.225,
+        "total_reqs": 64325,
+        "rps": 1071.0890146416675,
+        "avg_ms": 32.8148092428605,
+        "p50_ms": 18.406714,
+        "p90_ms": 86.569668,
+        "p95_ms": 108.6801144,
+        "p99_ms": 146.08133240000004,
+        "max_ms": 283.133658,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 128650,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 1299,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B3",
+        "k6_exit_code": 0,
+        "duration_sec": 60.214,
+        "total_reqs": 1298,
+        "rps": 21.59637162669303,
+        "avg_ms": 282.41259300154104,
+        "p50_ms": 221.0557835,
+        "p90_ms": 550.5012674999999,
+        "p95_ms": 615.32948635,
+        "p99_ms": 686.2371164299999,
+        "max_ms": 754.418431,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 2596,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 42265,
+          "Innodb_row_lock_time": 1645519,
+          "Innodb_row_lock_waits": 5041
+        },
+        "id": "B4",
+        "k6_exit_code": 99,
+        "duration_sec": 60.456,
+        "total_reqs": 10596,
+        "rps": 175.69073390041535,
+        "avg_ms": 213.72301147933234,
+        "p50_ms": 121.896495,
+        "p90_ms": 588.246024,
+        "p95_ms": 641.873048,
+        "p99_ms": 731.6756276999998,
+        "max_ms": 927.575525,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 10593,
+        "checks_failed": 0,
+        "cart_audit": {
+          "acknowledged": 5242,
+          "quantity_delta": 5242,
+          "matched": true
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 90147,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B5",
+        "k6_exit_code": 0,
+        "duration_sec": 60.364,
+        "total_reqs": 30050,
+        "rps": 498.87763369932435,
+        "avg_ms": 35.94599212772032,
+        "p50_ms": 23.270078499999997,
+        "p90_ms": 87.77625320000003,
+        "p95_ms": 107.8308457,
+        "p99_ms": 143.34740277999998,
+        "max_ms": 239.17729,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 60096,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 17967,
+          "Innodb_row_lock_time": 109567,
+          "Innodb_row_lock_waits": 2962
+        },
+        "id": "B6",
+        "k6_exit_code": 0,
+        "duration_sec": 40.446,
+        "total_reqs": 3731,
+        "rps": 92.4936265950835,
+        "avg_ms": 53.78216726963284,
+        "p50_ms": 47.236375,
+        "p90_ms": 97.639797,
+        "p95_ms": 113.54675599999999,
+        "p99_ms": 137.39541199999988,
+        "max_ms": 197.457866,
+        "fail_rate_pct": 46.07343875636559,
+        "checks_passed": 3728,
+        "checks_failed": 0,
+        "b6_details": {
+          "checkout_success": 145,
+          "checkout_success_rps": 3.585,
+          "checkout_conflicts_409": 1708,
+          "checkout_empty_cart_400": 11,
+          "checkout_deadlocks_5xx": 0,
+          "checkout_errors": 0,
+          "innodb_lock_delta": {
+            "Innodb_row_lock_time": 109567,
+            "Innodb_row_lock_waits": 2962
+          }
+        },
+        "b6_conservation": {
+          "neg_stock_count": 0,
+          "total_orders": 153,
+          "expected_total_orders": 153,
+          "orders_count_matched": true,
+          "inventory_conserved": true,
+          "foods_14_to_18": {
+            "14": {
+              "remaining": 59,
+              "sold_new_orders": 21,
+              "total": 80,
+              "expected": 80,
+              "matched": true
+            },
+            "15": {
+              "remaining": 0,
+              "sold_new_orders": 30,
+              "total": 30,
+              "expected": 30,
+              "matched": true
+            },
+            "16": {
+              "remaining": 2,
+              "sold_new_orders": 43,
+              "total": 45,
+              "expected": 45,
+              "matched": true
+            },
+            "17": {
+              "remaining": 36,
+              "sold_new_orders": 34,
+              "total": 70,
+              "expected": 70,
+              "matched": true
+            },
+            "18": {
+              "remaining": 20,
+              "sold_new_orders": 30,
+              "total": 50,
+              "expected": 50,
+              "matched": true
+            }
+          }
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 47453,
+          "Innodb_row_lock_time": 598481,
+          "Innodb_row_lock_waits": 1119
+        },
+        "id": "B7",
+        "k6_exit_code": 0,
+        "duration_sec": 90.532,
+        "total_reqs": 31602,
+        "rps": 349.73877233085756,
+        "avg_ms": 206.87550404873195,
+        "p50_ms": 91.028776,
+        "p90_ms": 386.20655880000095,
+        "p95_ms": 840.6451108999953,
+        "p99_ms": 2373.423704129995,
+        "max_ms": 5020.911091,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 31599,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 93206,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B4-D",
+        "k6_exit_code": 0,
+        "duration_sec": 60.207,
+        "total_reqs": 23382,
+        "rps": 389.31279954033596,
+        "avg_ms": 61.714838379394365,
+        "p50_ms": 55.5806145,
+        "p90_ms": 121.64781560000003,
+        "p95_ms": 144.59887550000002,
+        "p99_ms": 188.78704265,
+        "max_ms": 343.417234,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 23382,
+        "checks_failed": 0,
+        "cart_audit": {
+          "acknowledged": 11684,
+          "quantity_delta": 11684,
+          "matched": true
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 105050,
+          "Innodb_row_lock_time": 1076394,
+          "Innodb_row_lock_waits": 6910
+        },
+        "id": "B7-W",
+        "k6_exit_code": 0,
+        "duration_sec": 90.218,
+        "total_reqs": 61078,
+        "rps": 678.5474345759836,
+        "avg_ms": 83.16190000595913,
+        "p50_ms": 44.9008225,
+        "p90_ms": 206.38037260000013,
+        "p95_ms": 305.63105874999985,
+        "p99_ms": 540.8722229599995,
+        "max_ms": 1032.42331,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 61078,
+        "checks_failed": 0,
+        "refund_audit": {
+          "unrestored_foods": 0,
+          "uncancelled_orders": 0,
+          "cancelled_orders": 2830
+        }
+      }
+    ],
+    "flyway_history": [
+      "1\t1\tBASELINE\t1",
+      "2\t2\tSQL\t1"
+    ],
+    "n_plus_one": {
+      "warm_requests": 20,
+      "orders_returned": 5,
+      "net_com_select_per_req": 3.0,
+      "net_questions_per_req": 8.0
+    },
+    "b5_pagination_audit": {
+      "passed": true,
+      "checks": {
+        "emp_total_elements_eq_5": true,
+        "emp_disjoint_pages": true,
+        "emp_created_at_desc": true,
+        "cust_ownership_only_4": true,
+        "items_populated": true
+      },
+      "emp_page0_ids": [
+        1008,
+        1001
+      ],
+      "emp_page1_ids": [
+        1002,
+        1003
+      ]
+    }
+  },
+  "V3": {
+    "label": "V3",
+    "jar": "application-optimized.jar",
+    "benchmarks": [
+      {
+        "db_status_delta": {
+          "Com_select": 8918,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B0",
+        "k6_exit_code": 99,
+        "duration_sec": 181.676,
+        "total_reqs": 17797,
+        "rps": 98.14778549423664,
+        "avg_ms": 2239.7040419771843,
+        "p50_ms": 1081.630512,
+        "p90_ms": 7515.8986072,
+        "p95_ms": 9192.435610000002,
+        "p99_ms": 10486.107405520002,
+        "max_ms": 11652.0053,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 17796,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 4,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B1",
+        "k6_exit_code": 0,
+        "duration_sec": 80.388,
+        "total_reqs": 134723,
+        "rps": 1683.5516480598098,
+        "avg_ms": 24.376317783786252,
+        "p50_ms": 9.928124,
+        "p90_ms": 68.56112580000001,
+        "p95_ms": 92.55443889999997,
+        "p99_ms": 145.11258643999992,
+        "max_ms": 429.474711,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 269446,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 33,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B2",
+        "k6_exit_code": 0,
+        "duration_sec": 60.242,
+        "total_reqs": 102694,
+        "rps": 1711.373407770946,
+        "avg_ms": 4.250435180809017,
+        "p50_ms": 2.350488,
+        "p90_ms": 9.464103699999999,
+        "p95_ms": 14.589734099999992,
+        "p99_ms": 30.094201579999805,
+        "max_ms": 94.936468,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 205388,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 1197,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B3",
+        "k6_exit_code": 0,
+        "duration_sec": 60.153,
+        "total_reqs": 1196,
+        "rps": 19.924547651533228,
+        "avg_ms": 311.02429575418125,
+        "p50_ms": 251.9924355,
+        "p90_ms": 587.3413785,
+        "p95_ms": 641.57951925,
+        "p99_ms": 694.2280558999997,
+        "max_ms": 732.819703,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 2392,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 15963,
+          "Innodb_row_lock_time": 1810694,
+          "Innodb_row_lock_waits": 8292
+        },
+        "id": "B4",
+        "k6_exit_code": 99,
+        "duration_sec": 60.466,
+        "total_reqs": 8034,
+        "rps": 133.18177847702873,
+        "avg_ms": 299.1273458724163,
+        "p50_ms": 174.717507,
+        "p90_ms": 842.368527,
+        "p95_ms": 903.5375713999999,
+        "p99_ms": 995.9898203000001,
+        "max_ms": 1345.032217,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 8031,
+        "checks_failed": 0,
+        "cart_audit": {
+          "acknowledged": 3964,
+          "quantity_delta": 3964,
+          "matched": true
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 83553,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0
+        },
+        "id": "B5",
+        "k6_exit_code": 0,
+        "duration_sec": 60.37,
+        "total_reqs": 27852,
+        "rps": 462.3960424821258,
+        "avg_ms": 42.11273556954609,
+        "p50_ms": 29.1183325,
+        "p90_ms": 98.88378530000003,
+        "p95_ms": 121.83093904999997,
+        "p99_ms": 158.97702472999984,
+        "max_ms": 241.390891,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 55700,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 11064,
+          "Innodb_row_lock_time": 145011,
+          "Innodb_row_lock_waits": 3610
+        },
+        "id": "B6",
+        "k6_exit_code": 0,
+        "duration_sec": 40.498,
+        "total_reqs": 3439,
+        "rps": 85.14194891359539,
+        "avg_ms": 62.73661340622282,
+        "p50_ms": 46.925354,
+        "p90_ms": 132.36228320000004,
+        "p95_ms": 157.69245289999995,
+        "p99_ms": 202.55105817999998,
+        "max_ms": 307.061824,
+        "fail_rate_pct": 44.838615876708346,
+        "checks_passed": 3436,
+        "checks_failed": 0,
+        "b6_details": {
+          "checkout_success": 176,
+          "checkout_success_rps": 4.346,
+          "checkout_conflicts_409": 1538,
+          "checkout_empty_cart_400": 4,
+          "checkout_deadlocks_5xx": 0,
+          "checkout_errors": 0,
+          "innodb_lock_delta": {
+            "Innodb_row_lock_time": 145011,
+            "Innodb_row_lock_waits": 3610
+          }
+        },
+        "b6_conservation": {
+          "neg_stock_count": 0,
+          "total_orders": 184,
+          "expected_total_orders": 184,
+          "orders_count_matched": true,
+          "inventory_conserved": true,
+          "foods_14_to_18": {
+            "14": {
+              "remaining": 45,
+              "sold_new_orders": 35,
+              "total": 80,
+              "expected": 80,
+              "matched": true
+            },
+            "15": {
+              "remaining": 0,
+              "sold_new_orders": 30,
+              "total": 30,
+              "expected": 30,
+              "matched": true
+            },
+            "16": {
+              "remaining": 0,
+              "sold_new_orders": 45,
+              "total": 45,
+              "expected": 45,
+              "matched": true
+            },
+            "17": {
+              "remaining": 32,
+              "sold_new_orders": 38,
+              "total": 70,
+              "expected": 70,
+              "matched": true
+            },
+            "18": {
+              "remaining": 16,
+              "sold_new_orders": 34,
+              "total": 50,
+              "expected": 50,
+              "matched": true
+            }
+          }
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 20598,
+          "Innodb_row_lock_time": 1830219,
+          "Innodb_row_lock_waits": 4083
+        },
+        "id": "B7",
+        "k6_exit_code": 99,
+        "duration_sec": 90.547,
+        "total_reqs": 37153,
+        "rps": 411.0995069606733,
+        "avg_ms": 175.01972155855535,
+        "p50_ms": 28.981372,
+        "p90_ms": 332.89390620000165,
+        "p95_ms": 1190.7340540000002,
+        "p99_ms": 2582.832431040003,
+        "max_ms": 5676.376127,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 37150,
+        "checks_failed": 0
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 38628,
+          "Innodb_row_lock_time": 888008,
+          "Innodb_row_lock_waits": 35650
+        },
+        "id": "B4-D",
+        "k6_exit_code": 99,
+        "duration_sec": 60.187,
+        "total_reqs": 19399,
+        "rps": 323.0917262543596,
+        "avg_ms": 91.43757471957288,
+        "p50_ms": 47.03277,
+        "p90_ms": 235.40345300000007,
+        "p95_ms": 343.8967920999997,
+        "p99_ms": 588.2181023200001,
+        "max_ms": 1572.174215,
+        "fail_rate_pct": 0.0,
+        "checks_passed": 19399,
+        "checks_failed": 0,
+        "cart_audit": {
+          "acknowledged": 9614,
+          "quantity_delta": 9614,
+          "matched": true
+        }
+      },
+      {
+        "db_status_delta": {
+          "Com_select": 66457,
+          "Innodb_row_lock_time": 1552144,
+          "Innodb_row_lock_waits": 9238
+        },
+        "id": "B7-W",
+        "k6_exit_code": 99,
+        "duration_sec": 90.234,
+        "total_reqs": 73626,
+        "rps": 817.8501181207482,
+        "avg_ms": 63.48039367626768,
+        "p50_ms": 21.4609195,
+        "p90_ms": 173.21873399999998,
+        "p95_ms": 293.17402125,
+        "p99_ms": 549.79513125,
+        "max_ms": 1067.40128,
+        "fail_rate_pct": 0.008149295085975063,
+        "checks_passed": 73620,
+        "checks_failed": 6,
+        "refund_audit": {
+          "unrestored_foods": 0,
+          "uncancelled_orders": 0,
+          "cancelled_orders": 3379
+        }
+      }
+    ],
+    "flyway_history": [
+      "1\t1\tBASELINE\t1",
+      "2\t2\tSQL\t1"
+    ],
+    "n_plus_one": {
+      "warm_requests": 20,
+      "orders_returned": 5,
+      "net_com_select_per_req": 3.0,
+      "net_questions_per_req": 8.0
+    },
+    "b5_pagination_audit": {
+      "passed": true,
+      "checks": {
+        "emp_total_elements_eq_5": true,
+        "emp_disjoint_pages": true,
+        "emp_created_at_desc": true,
+        "cust_ownership_only_4": true,
+        "items_populated": true
+      },
+      "emp_page0_ids": [
+        1008,
+        1001
+      ],
+      "emp_page1_ids": [
+        1002,
+        1003
+      ]
+    },
+    "cache_totals": {
+      "menu_hits": 196132,
+      "menu_misses": 5354,
+      "search_hits": 115003,
+      "search_misses": 7769,
+      "menu_hit_rate": 0.9734274341641603,
+      "search_hit_rate": 0.9367200990453849
+    }
+  }
+}

@@ -1,0 +1,25 @@
+
+     ✓ GET /api/cart status is 200
+     ✓ POST /api/cart/items status is 200
+
+     checks.........................: 100.00% 7430 out of 7430
+     data_received..................: 31 MB   518 kB/s
+     data_sent......................: 5.0 MB  83 kB/s
+     http_req_blocked...............: avg=22.67µs  min=3.3µs   med=9.48µs   max=5.04ms p(90)=15.9µs   p(95)=30.68µs  p(99)=435.26µs
+     http_req_connecting............: avg=7.85µs   min=0s      med=0s       max=4.46ms p(90)=0s       p(95)=0s       p(99)=282.58µs
+   ✗ http_req_duration..............: avg=327.55ms min=3.44ms  med=203.88ms max=1.57s  p(90)=899.35ms p(95)=1.01s    p(99)=1.18s   
+       { expected_response:true }...: avg=327.55ms min=3.44ms  med=203.88ms max=1.57s  p(90)=899.35ms p(95)=1.01s    p(99)=1.18s   
+   ✓ http_req_failed................: 0.00%   0 out of 7433
+     http_req_receiving.............: avg=299.37µs min=32.31µs med=228.99µs max=3.68ms p(90)=547.93µs p(95)=787.71µs p(99)=1.37ms  
+     http_req_sending...............: avg=50.15µs  min=10.51µs med=40.07µs  max=1.63ms p(90)=73.11µs  p(95)=103.91µs p(99)=219.12µs
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s     p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=327.2ms  min=3.2ms   med=203.53ms max=1.57s  p(90)=899.18ms p(95)=1.01s    p(99)=1.18s   
+     http_reqs......................: 7433    123.271635/s
+     iteration_duration.............: avg=378.68ms min=53.82ms med=254.83ms max=1.62s  p(90)=950.27ms p(95)=1.06s    p(99)=1.23s   
+     iterations.....................: 7430    123.221882/s
+     vus............................: 4       min=2            max=100
+     vus_max........................: 100     min=100          max=100
+
+
+--- STDERR ---
+time="2026-12-14T03:59:08Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
