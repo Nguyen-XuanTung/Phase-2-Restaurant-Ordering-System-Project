@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-cream: #faf7f2;
+  --color-surface: #ffffff;
+  --color-warm-border: #eae2d6;
+  --color-sand: #f2ebe0;
+  --color-terracotta: #c85a32;
+  --color-terracotta-dark: #ae4924;
+  --color-terracotta-light: #fdf1eb;
+  --color-espresso: #2a211c;
+  --color-muted: #6e5f56;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+  }
+}
